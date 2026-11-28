@@ -769,11 +769,13 @@ function zipDetect(input){
 }
 
 const STEPS_A = [
-  { key:"iul_interest", q:"What matters most to you?", sub:"Choose the closest fit. You can discuss the details with an agent.",
+  // Owner (Nov 28 2026): first question matches the instant forms (EW v7 FILTERED / OPEN v2):
+  // every answer is a cash value interest, so the coverage slot always asks for a cash value goal.
+  { key:"iul_interest", q:"Which part of cash value accumulation do you want to learn more about?", sub:"Choose the closest fit. You can discuss the details with an agent.",
     opts:[
-      "Life insurance protection for my family",
-      "Benefits for a qualifying serious illness",
-      "Potential cash value for retirement"
+      "Growing money that isn't taxed when I use it",
+      "Using the cash to buy income-producing assets (rentals, a business)",
+      "Retiring early, before 59½"
     ] },
   { key:"coverage", q:"How much coverage are you looking for?", sub:"A ballpark is fine. Your agent will fine-tune it.",
     opts:["$100,000 to $250,000","$250,000 to $500,000","$500,000 to $750,000","$750,000 to $1,000,000"] },
@@ -812,7 +814,8 @@ const STEPS = window.ABCA_AB==="B" ? STEPS_B : STEPS_A;
 // instead (owner, Nov 26 2026). Same slot, so the funnel's step numbers don't move.
 const CASH_GOAL_STEP = { key:"cash_value_goal", q:"What is your cash value goal for retirement?", sub:"A ballpark is fine. Your agent will run the numbers with you.",
   opts:["$300,000 to $500,000","$500,000 to $1,000,000","$1,000,000 to $2,000,000","$2,000,000 to $3,000,000","$3,000,000+"] };
-const wantsCashValue = a => /cash value/i.test((a && a.iul_interest) || "");
+const CASH_VALUE_INTERESTS = STEPS_A.find(s=>s.key==="iul_interest").opts;
+const wantsCashValue = a => { const v=(a && a.iul_interest) || ""; return CASH_VALUE_INTERESTS.includes(v) || /cash value/i.test(v); };
 function stepAt(i){ const s=STEPS[i]; return s && s.key==="coverage" && wantsCashValue(answers) ? CASH_GOAL_STEP : s; }
 const ZIP_STEP_IDX = STEPS.findIndex(s=>s.zip); // -1 in version A (ZIP is taken on the hero)
 let step = 0, navLock = false, renderToken = 0, submitting = false;
