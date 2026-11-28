@@ -32,6 +32,9 @@ const MONTHLY_PAYMENT_KEYS = [
   "Desired Monthly Contribution",
   "How much could you comfortably put towards building your tax-free retirement each month?",
   "How much could you comfortably put towards building your tax-advantaged retirement each month?",
+  "How much could you comfortably put toward an IUL each month?",
+  // EW instant forms v7 FILTERED / OPEN v2 (Nov 28 2026, cash value angle)
+  "How much could you put toward building cash value each month?",
 ];
 const RETIRE_AGE_KEYS = [
   "retirementTimeline",
@@ -39,6 +42,8 @@ const RETIRE_AGE_KEYS = [
   "What age would you ideally like to retire?",
   "When would you ideally like to retire?",
   "When would you like to retire?",
+  // EW instant form v7 FILTERED (Nov 28 2026)
+  "When would you like to be able to stop working?",
 ];
 
 const INCOME_KEYS = [
