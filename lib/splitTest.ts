@@ -50,9 +50,8 @@ export const SPLIT_TESTS: SplitTest[] = [
     label: "ABCA: landing page",
     account: "ABCA",
     since: "2026-11-24",
-    // Ended early on Nov 29 for the page vs instant form test below. The
-    // filtered campaign now runs the knockout instant form, so nothing after
-    // Nov 29 belongs to this test.
+    // Ended early on Nov 29 for the page vs instant form test below; the
+    // filtered campaign is paused.
     studyEnds: "2026-11-29",
     until: "2026-11-29",
     arms: [
@@ -62,9 +61,10 @@ export const SPLIT_TESTS: SplitTest[] = [
   },
   {
     // Page vs instant form (owner, Nov 29 2026): the same 32 ads in each arm,
-    // only the destination differs. The filtered campaign's old page ad sets
-    // are paused; it now runs the knockout form (same questions and knockouts
-    // as EW v7). Forms: open 1685933226880246, filtered 2360628501423724.
+    // only the destination differs. The old filtered (knockout page) campaign
+    // is paused; Meta won't mix page and form ad sets in one campaign, so the
+    // knockout form (same questions and knockouts as EW v7) got its own.
+    // Forms: open 1685933226880246, filtered 2360628501423724.
     key: "abca-form",
     label: "ABCA: landing page vs instant form",
     account: "ABCA",
@@ -73,7 +73,7 @@ export const SPLIT_TESTS: SplitTest[] = [
     arms: [
       { key: "page", label: "Page (/open, no knockouts)", campaignIds: ["120251118033170207"] },
       { key: "form-open", label: "Instant form, no knockouts", campaignIds: ["120251184285470207"] },
-      { key: "form-filtered", label: "Instant form, knockouts", campaignIds: ["120251118295040207"] },
+      { key: "form-filtered", label: "Instant form, knockouts", campaignIds: ["120251185288180207"] },
     ],
   },
 ];
