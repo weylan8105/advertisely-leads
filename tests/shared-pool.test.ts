@@ -29,6 +29,9 @@ const { leadTypeOn, enabledLeadTypes, storedLeadTypes } = await import("@/lib/le
 describe("shared lead pool", () => {
   it("takes ABCA quiz leads and Enhanced Wealth Blue Collar page leads only", () => {
     expect(sharedPoolOf({ source: "early-retirement-quiz", rawFormData: {} })).toBe("abca");
+    // ABCA instant form (Nov 29 2026): same pool as the quiz, but never a client's stamped copy.
+    expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 11/29 v1", rawFormData: { form_id: "1685933226880246", campaignId: "1" }, packageId: "blue-collar-iul" })).toBe("abca");
+    expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 11/29 v1", rawFormData: { form_id: "1685933226880246", advertiser_name: "Jace Jensen" }, packageId: "blue-collar-iul" })).toBeNull();
     expect(sharedPoolOf({ source: "facebook", rawFormData: {}, campaignName: "Blue Collar ER - Updated Messaging OTP", packageId: "blue-collar-iul" })).toBe("ew");
     // A client's own campaign leads stay out.
     expect(sharedPoolOf({ source: "facebook", rawFormData: { advertiser_name: "Jace Jensen" }, campaignName: "Advertisely Advertiser - Jace Jensen", packageId: "blue-collar-iul" })).toBeNull();

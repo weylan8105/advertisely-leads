@@ -107,6 +107,14 @@ export function isBuyerOnlyLead(lead: { source: string | null; rawFormData: unkn
 const EWWS_CAMPAIGN_IDS = new Set([...SHARED_POOL_CAMPAIGNS.ewws.ids, ...SHARED_POOL_CAMPAIGNS.nurse.ids]);
 const NURSE_CAMPAIGN_IDS = new Set(SHARED_POOL_CAMPAIGNS.nurse.ids);
 
+// ── ABCA instant forms (owner, Nov 29 2026) ─────────────────────────────────
+// ABCA runs instant forms next to its landing page (split test: /open page vs
+// form). Those leads arrive through the direct Meta poller with source
+// "Meta - <form>", so they don't look like quiz leads; the form id puts them in
+// the same ABCA pool, priced and rotated like quiz leads. Advertisers' own ABCA
+// forms are owner-mapped and never reach this check.
+export const ABCA_INSTANT_FORM_IDS: ReadonlySet<string> = new Set(["1685933226880246"]);
+
 /** The Meta campaign id a form lead kept in its raw data, if any. */
 function rawCampaignId(raw: unknown): string | null {
   try {
@@ -130,6 +138,7 @@ export function sharedPoolOf(lead: PoolLead): SharedPool | null {
   if (src.includes("early-retirement-quiz")) return "abca";
   const raw = (lead.rawFormData && typeof lead.rawFormData === "object" ? lead.rawFormData : {}) as Record<string, unknown>;
   if (String(raw[ADVERTISER_NAME_KEY] ?? "").trim()) return null; // a client's own campaign lead
+  if (ABCA_INSTANT_FORM_IDS.has(String(raw.form_id ?? "").trim())) return "abca";
   if (/^\s*advertisely advertiser/i.test(lead.campaignName ?? "")) return null; // a client's campaign
   // Essential Workers ad account: by campaign id (some leads keep only that) or "EWWS - …" name.
   const campaignId = rawCampaignId(lead.rawFormData);
