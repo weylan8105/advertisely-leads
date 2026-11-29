@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma, isDatabaseConfigured } from "@/lib/prisma";
 import { ensureOrgContext, canManageTeam } from "@/lib/org";
 import { activeOrdersFor, leadMatchesOrders } from "@/lib/leadMatch";
+import { STAGE_IDS, INTAKE_STAGE_ID } from "@/data/pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
   }
   const allowedIds = deliverable.map((l) => l.id);
   const refileIds = deliverable.filter(ownFromOtherTeam).map((l) => l.id);
+  // Goldmine leads handed to a person leave Goldmine for that person's board.
+  const fromGoldmineIds = targetUserId ? deliverable.filter((l) => l.pipeline === "goldmine").map((l) => l.id) : [];
   const skipped = skippedNotYours + skippedMismatch;
 
   if (allowedIds.length === 0) {
@@ -127,6 +130,15 @@ export async function POST(req: NextRequest) {
     prisma.lead.updateMany({
       where: { id: { in: refileIds } },
       data: { organizationId: ctx?.organizationId },
+    }),
+    // Out of Goldmine: custom Goldmine stage ids the agent's board lacks start at New Lead.
+    prisma.lead.updateMany({
+      where: { id: { in: fromGoldmineIds }, pipelineStage: { notIn: STAGE_IDS } },
+      data: { pipelineStage: INTAKE_STAGE_ID },
+    }),
+    prisma.lead.updateMany({
+      where: { id: { in: fromGoldmineIds } },
+      data: { pipeline: "main", goldmineAt: null, workingUserId: null },
     }),
     prisma.leadActivity.createMany({
       data: allowedIds.map((leadId) => ({
