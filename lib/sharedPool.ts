@@ -50,8 +50,9 @@ export const poolLeadType = (pool: SharedPool) => (pool === "nurse" ? NURSE_LEAD
 // when the account can't be read, plus how Essential Workers leads are told apart.
 // A client pays the last 72 hours' cost per lead, never less than MIN_SHARED_CPL_CENTS.
 export const SHARED_POOL_CAMPAIGNS: Record<SharedPool, { ids: string[]; label: string; fallbackCplCents: number }> = {
-  // ABCA Team Use: the CBO copy (live since Nov 17 2026) and the original ABO campaign (paused).
-  abca: { ids: ["120251017137530207", "120250442615980207"], label: "ABCA landing page", fallbackCplCents: 2045 },
+  // ABCA Team Use: the CBO copy (live since Nov 17 2026). The original ABO campaign is
+  // buyers-only since Nov 29 2026 (BUYER_ONLY below), so it no longer prices this pool.
+  abca: { ids: ["120251017137530207"], label: "ABCA landing page", fallbackCplCents: 2045 },
   ew: { ids: ["120245300016060396"], label: "Enhanced Wealth Blue Collar", fallbackCplCents: 3228 },
   // EWWS - Blue Collar: "Closed Deals" (lifetime $92.70/lead) and "Conversion Leads".
   ewws: { ids: ["120249692494140601", "120249710458680601"], label: "Essential Workers Blue Collar", fallbackCplCents: 9270 },
@@ -79,6 +80,30 @@ export const SHARED_POOL_ACCOUNTS: Record<SharedPool, { account: string; nurse?:
 // Campaigns in those accounts that are NOT lead generation for the pools (e.g. a
 // recruiting or brand campaign), matched by name. Empty: everything counts.
 export const NOT_POOL_CAMPAIGNS: RegExp[] = [];
+
+// ── Buyers-only ABCA campaign (owner, Nov 29 2026) ────────────────────────────
+// The old ABCA campaign "Advertisely ABCA / Lead Purchase / Team Use" (ABO, run for
+// months) is back on the old no-knockout page at /start. "All leads generated from
+// that campaign will go to people who purchased leads. Like Luke. None of those
+// should go to advertisers." So its leads are in NO shared pool: buyers with an
+// open order take them in the usual per-state round-robin; no advertiser client,
+// rotation guest, admin overflow or replacement does. One nobody can take stays in
+// the bank as sellable stock. Its spend is also left out of the ABCA pool price,
+// since advertisers never get its leads. A lead counts as buyers-only when it came
+// from the /start page (quiz_variant "buyers") or carries the campaign's id.
+export const BUYER_ONLY = {
+  variant: "buyers",
+  campaignIds: ["120250442615980207"],
+};
+const BUYER_ONLY_CAMPAIGN_IDS = new Set(BUYER_ONLY.campaignIds);
+
+/** A lead from the buyers-only ABCA campaign / page: only buyers' orders may take it. */
+export function isBuyerOnlyLead(lead: { source: string | null; rawFormData: unknown }): boolean {
+  if (!(lead.source ?? "").toLowerCase().includes("early-retirement-quiz")) return false;
+  const raw = (lead.rawFormData && typeof lead.rawFormData === "object" ? lead.rawFormData : {}) as Record<string, unknown>;
+  if (String(raw.quiz_variant ?? "").trim() === BUYER_ONLY.variant) return true;
+  return BUYER_ONLY_CAMPAIGN_IDS.has(String(raw.utm_campaign ?? "").trim());
+}
 const EWWS_CAMPAIGN_IDS = new Set([...SHARED_POOL_CAMPAIGNS.ewws.ids, ...SHARED_POOL_CAMPAIGNS.nurse.ids]);
 const NURSE_CAMPAIGN_IDS = new Set(SHARED_POOL_CAMPAIGNS.nurse.ids);
 
@@ -101,6 +126,7 @@ type PoolLead = {
 /** Which shared pool a lead belongs to, or null. */
 export function sharedPoolOf(lead: PoolLead): SharedPool | null {
   const src = (lead.source ?? "").toLowerCase();
+  if (isBuyerOnlyLead(lead)) return null; // BUYER_ONLY: never an advertiser's lead
   if (src.includes("early-retirement-quiz")) return "abca";
   const raw = (lead.rawFormData && typeof lead.rawFormData === "object" ? lead.rawFormData : {}) as Record<string, unknown>;
   if (String(raw[ADVERTISER_NAME_KEY] ?? "").trim()) return null; // a client's own campaign lead
@@ -172,6 +198,7 @@ export function poolSpendRow(
     const name = r.campaign_name ?? "";
     if (/^\s*advertisely advertiser/i.test(name)) return false;
     if (r.campaign_id && clientCampaignIds.has(r.campaign_id)) return false;
+    if (r.campaign_id && BUYER_ONLY_CAMPAIGN_IDS.has(r.campaign_id)) return false; // its leads go to buyers only
     if (NOT_POOL_CAMPAIGNS.some((re) => re.test(name))) return false;
     if (nurse === undefined) return true;
     const isNurse = /nurse/i.test(name) || (!!r.campaign_id && NURSE_CAMPAIGN_IDS.has(r.campaign_id));

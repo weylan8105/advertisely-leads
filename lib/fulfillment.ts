@@ -16,7 +16,7 @@ import { isHousePaused } from "@/lib/housePause";
 import { adminLeadFunded } from "@/lib/leadCostLedger";
 import { FEWEST_FIRST, fewestFirstOrder, leadsReceivedRecently } from "@/lib/fewestFirst";
 import { isClientPaused } from "@/lib/clientPause";
-import { SHARED_POOL, TOGGLE_ONLY_POOLS, sharedPoolOf, sharedClientSlots, deliverSharedLeadToClient, poolLeadType, type ClientSlot } from "@/lib/sharedPool";
+import { SHARED_POOL, TOGGLE_ONLY_POOLS, sharedPoolOf, sharedClientSlots, deliverSharedLeadToClient, poolLeadType, isBuyerOnlyLead, type ClientSlot } from "@/lib/sharedPool";
 import { leadTypeOn } from "@/lib/leadTypes";
 import {
   TEMP_ROTATION_GUEST,
@@ -575,7 +575,10 @@ async function routeNewLead(leadId: string): Promise<void> {
   // ONLY to advertisers who have that lead type on (lib/leadTypes.ts).
   const pool = SHARED_POOL.enabled ? sharedPoolOf(lead) : null;
   const toggleOnly = !!pool && TOGGLE_ONLY_POOLS.has(pool);
-  if (pool === null || pool === "abca") {
+  // BUYER_ONLY (lib/sharedPool.ts, Nov 29 2026): the old ABCA campaign's leads go only to
+  // buyers with an open order: no house, guest, replacement, admin overflow or advertiser.
+  const buyerOnly = isBuyerOnlyLead(lead);
+  if (!buyerOnly && (pool === null || pool === "abca")) {
     if (await routeEwTextVerifiedToGuest(lead)) return;
     if (await routePageLeadToHouse(lead)) return;
   }
@@ -585,7 +588,7 @@ async function routeNewLead(leadId: string): Promise<void> {
   // — we make good on bad leads before fulfilling new volume. Only admin-greenlit
   // requests auto-fill, and fulfillReplacement still enforces the request's order
   // states + age, so this can't deliver an off-state/off-order lead.
-  if (!toggleOnly && (await tryReplacementForFreshLead(leadId))) return;
+  if (!toggleOnly && !buyerOnly && (await tryReplacementForFreshLead(leadId))) return;
 
   // TEMPORARY event boost (Nov 9–11 2026): 3 of every 4 ABCA original-campaign
   // leads go to the house (Ryan); the 4th flows to the normal rotation below.
@@ -660,7 +663,8 @@ async function routeNewLead(leadId: string): Promise<void> {
   const licensedAdminSlots = adminSlots.filter(
     (s) => s.licensedStates.length === 0 || s.licensedStates.includes(lead.state),
   );
-  const eligibleAdminSlots = licensedAdminSlots.length > 0 && (await adminLeadFunded(pool)) ? licensedAdminSlots : [];
+  const eligibleAdminSlots =
+    !buyerOnly && licensedAdminSlots.length > 0 && (await adminLeadFunded(pool)) ? licensedAdminSlots : [];
   const adminById = new Map(eligibleAdminSlots.map((s) => [s.userId, s]));
   // An admin who is also a buyer stays a buyer slot (don't double-count).
   const adminIds = eligibleAdminSlots.map((s) => s.userId).filter((id) => !orderForRecipient.has(id));
@@ -679,6 +683,7 @@ async function routeNewLead(leadId: string): Promise<void> {
   // Not on toggle-only pools: those only go to advertisers with the type on.
   const guestTakesTurn =
     !toggleOnly &&
+    !buyerOnly &&
     (isAbcaLandingPageLead(lead.source) || pool !== null || (isHousePaused() && lead.packageId === "blue-collar-iul"));
   const guests = TEMP_ROTATION_GUEST.enabled && guestTakesTurn ? await getRotationGuests() : [];
   const guestById = new Map<string, (typeof guests)[number]>();

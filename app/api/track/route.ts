@@ -55,7 +55,8 @@ export async function POST(req: NextRequest) {
   // Landing-page test arm: "A"/"B" (Oct hero test) or "LP"/"IF" (Nov 16 page test:
   // the live page vs /qualify). Anything else (e.g. "QA") is ignored.
   // "OPEN" = the /open no-knockout page (Nov 24 2026 split test vs the knockout page at /).
-  const variant = ["A", "B", "LP", "IF", "OPEN"].includes(body?.variant) ? (body.variant as string) : null;
+  // "BUYERS" = the /start no-knockout page (Nov 29 2026: old ABCA campaign, buyers-only leads).
+  const variant = ["A", "B", "LP", "IF", "OPEN", "BUYERS"].includes(body?.variant) ? (body.variant as string) : null;
 
   try {
     await prisma.funnelEvent.create({ data: { sessionId, type, step, source, fbclid, cta, variant } });

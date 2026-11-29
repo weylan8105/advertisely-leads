@@ -6,6 +6,7 @@ import { allowHit, clientIp } from "@/lib/rateLimit";
 import { isWorkQualified } from "@/lib/metaCapi";
 import { isOverAgeKnockout } from "@/lib/ageGoal";
 import { answerKnockout } from "@/lib/quizKnockout";
+import { BUYER_ONLY } from "@/lib/sharedPool";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -159,7 +160,9 @@ export async function POST(req: NextRequest) {
   // Split test (owner, Nov 24 2026): the /open page (quiz_variant "open") is the Nov 20 page
   // with no knockouts at all, run in its own campaign against the knockout page. Its leads
   // skip every knockout below.
-  const openPage = str(body.quiz_variant) === OPEN_VARIANT;
+  // Old ABCA campaign (owner, Nov 29 2026): the /start page (quiz_variant "buyers") is the same
+  // Nov 20 page, so its leads skip the knockouts too; they go to buyers only (lib/sharedPool.ts).
+  const openPage = str(body.quiz_variant) === OPEN_VARIANT || str(body.quiz_variant) === BUYER_ONLY.variant;
 
   // Hard knockout (Nov 21 2026): part-time/seasonal or between-jobs answers end the quiz on the
   // page, so a submission carrying one never becomes a lead (old cached page, or a bypass).

@@ -198,6 +198,17 @@ describe("POST /api/quiz/submit", () => {
     expect((await submit(payload({ age: "62", quiz_age: "62", quiz_variant: "instant-form-questions" }))).status).toBe(422);
   });
 
+  it("lets the /start buyers-only page through every knockout too (owner, Nov 29 2026)", async () => {
+    for (const extra of [
+      { age: "62", quiz_age: "62" },
+      { "Which best describes your work right now?": "Between jobs right now" },
+      { "How much could you comfortably put towards building your tax-free retirement each month?": "Under $300" },
+    ]) {
+      expect((await submit(payload({ ...extra, quiz_variant: "buyers" }))).status).toBe(200);
+    }
+    expect(prismaMock.lead.create.mock.calls[0][0].data.rawFormData).toMatchObject({ quiz_variant: "buyers" });
+  });
+
   it("falls back to the observed IP for consent when the browser sent none", async () => {
     await submit(payload({ consent_ip: "" }), { ip: "192.0.2.55" });
     expect(prismaMock.lead.create.mock.calls[0][0].data.consentIp).toBe("192.0.2.55");

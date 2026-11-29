@@ -22,7 +22,7 @@ vi.mock("@/lib/adSpend", () => ({
   forgetAdSpendSummary: vi.fn(),
 }));
 
-const { sharedPoolOf, cplFromInsights, combineInsights, licensedIn, deliverSharedLeadToClient, sharedClientSlots, TOGGLE_ONLY_POOLS, recentCplCents, pricingWindowStart, withoutClientStamp, MIN_SHARED_CPL_CENTS, poolSpendRow } =
+const { sharedPoolOf, cplFromInsights, combineInsights, licensedIn, deliverSharedLeadToClient, sharedClientSlots, TOGGLE_ONLY_POOLS, recentCplCents, pricingWindowStart, withoutClientStamp, MIN_SHARED_CPL_CENTS, poolSpendRow, isBuyerOnlyLead, BUYER_ONLY } =
   await import("@/lib/sharedPool");
 const { leadTypeOn, enabledLeadTypes, storedLeadTypes } = await import("@/lib/leadTypes");
 
@@ -207,6 +207,32 @@ describe("price per lead: last 72 hours, $20 minimum", () => {
       const row = poolSpendRow("abca", [camp("3", "Advertisely Advertiser - David Layton", "67.69", 1)]);
       expect(cplFromInsights(row)).toBeNull();
       expect(poolSpendRow("abca", [])).toBeUndefined();
+    });
+  });
+
+  describe("buyers-only ABCA campaign (owner, Nov 29 2026)", () => {
+    const quiz = (raw: Record<string, unknown>) => ({ source: "early-retirement-quiz", rawFormData: raw });
+    it("tells the old campaign's leads apart by the /start page or the campaign id", () => {
+      expect(isBuyerOnlyLead(quiz({ quiz_variant: "buyers" }))).toBe(true);
+      expect(isBuyerOnlyLead(quiz({ utm_campaign: BUYER_ONLY.campaignIds[0] }))).toBe(true);
+      expect(isBuyerOnlyLead(quiz({ quiz_variant: "open", utm_campaign: "120251118033170207" }))).toBe(false);
+      expect(isBuyerOnlyLead(quiz({}))).toBe(false);
+      // Only the ABCA quiz funnel.
+      expect(isBuyerOnlyLead({ source: "facebook", rawFormData: { quiz_variant: "buyers" } })).toBe(false);
+    });
+    it("keeps them out of every shared pool, so no advertiser can get one", () => {
+      expect(sharedPoolOf(quiz({ quiz_variant: "buyers" }))).toBeNull();
+      expect(sharedPoolOf(quiz({ utm_campaign: BUYER_ONLY.campaignIds[0] }))).toBeNull();
+      // The split test's leads stay in the ABCA pool.
+      expect(sharedPoolOf(quiz({ quiz_variant: "open" }))).toBe("abca");
+      expect(sharedPoolOf(quiz({}))).toBe("abca");
+    });
+    it("leaves its spend out of the ABCA price advertisers pay", () => {
+      const rows = [
+        { campaign_id: BUYER_ONLY.campaignIds[0], campaign_name: "Advertisely ABCA / Lead Purchase / Team Use", spend: "500", actions: [{ action_type: "lead", value: "10" }] },
+        { campaign_id: "120251118033170207", campaign_name: "11/24/26 - SPLIT TEST: OPEN", spend: "100", actions: [{ action_type: "lead", value: "2" }] },
+      ];
+      expect(poolSpendRow("abca", rows as any)?.spend).toBe("100");
     });
   });
 });

@@ -9,6 +9,8 @@ const ABCA_PAGES = [
   { source: "/qualify", destination: "/abca-quiz-if.html" },
   // Nov 24 2026 split test: the Nov 20 page with no knockouts, run in its own campaign.
   { source: "/open", destination: "/abca-quiz-open.html" },
+  // Old ABCA campaign (Nov 29 2026): the Nov 20 no-knockout page; leads go to buyers only.
+  { source: "/start", destination: "/abca-quiz-buyers.html" },
   { source: "/privacy", destination: "/abca-privacy.html" },
   { source: "/terms", destination: "/abca-terms.html" },
 ];
