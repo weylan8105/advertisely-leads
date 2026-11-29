@@ -322,6 +322,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   .tapopt{min-height:56px;border-radius:11px;border:2px solid #fff;background:#fff;color:#101C2B;font-family:var(--font-head);font-weight:800;font-size:16px;line-height:1.2;cursor:pointer;padding:12px 8px;box-shadow:0 4px 10px -4px rgba(0,0,0,.35);transition:transform .12s ease,border-color .12s ease}
   .tapopt:hover,.tapopt:focus-visible{border-color:var(--primary);outline:none}
   .tapopt:active{transform:translateY(1px)}
+  .tapgrid-1{grid-template-columns:1fr}
+  .tapgrid-1 .tapopt{text-align:left;padding:14px 16px;min-height:54px}
   /* ZIP step inside the quiz (version B) */
   .qavail{min-height:20px;margin-top:8px;font-size:14px;font-weight:700;color:#5CC97E;text-align:center}
   .avail svg{width:18px;height:18px;flex:none;fill:none;stroke:#5CC97E;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:26;stroke-dashoffset:26}
@@ -455,13 +457,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="qcard">
           <!-- Version B (A/B test): one-tap first question; ZIP comes on the next screen -->
           <div class="hero-b" id="heroTap">
-            <div class="fh">Who are you building this for?</div>
+            <div class="fh">What are you building toward?</div>
             <div class="tsub">Tap one to see what you could qualify for.</div>
-            <div class="tapgrid" role="group" aria-label="Who are you building this for?">
-              <button type="button" class="tapopt" onclick="heroTap('Spouse')">My spouse</button>
-              <button type="button" class="tapopt" onclick="heroTap('Children')">My kids</button>
-              <button type="button" class="tapopt" onclick="heroTap('Parents')">My parents</button>
-              <button type="button" class="tapopt" onclick="heroTap('Other')">Someone else</button>
+            <div class="tapgrid tapgrid-1" role="group" aria-label="What are you building toward?">
+              <button type="button" class="tapopt" onclick="heroTap(0)">Retiring early, before 59&frac12;</button>
+              <button type="button" class="tapopt" onclick="heroTap(1)">Buying income-producing assets (rentals, a business)</button>
+              <button type="button" class="tapopt" onclick="heroTap(2)">Growing money that isn&rsquo;t taxed when I use it</button>
             </div>
           </div>
           <!-- Version A (control): ZIP-first -->
@@ -773,9 +774,9 @@ const STEPS_A = [
   // every answer is a cash value interest, so the coverage slot always asks for a cash value goal.
   { key:"iul_interest", q:"Which part of cash value accumulation do you want to learn more about?", sub:"Choose the closest fit. You can discuss the details with an agent.",
     opts:[
-      "Growing money that isn't taxed when I use it",
+      "Retiring early, before 59½",
       "Using the cash to buy income-producing assets (rentals, a business)",
-      "Retiring early, before 59½"
+      "Growing money that isn't taxed when I use it"
     ] },
   { key:"coverage", q:"How much coverage are you looking for?", sub:"A ballpark is fine. Your agent will fine-tune it.",
     opts:["$100,000 to $250,000","$250,000 to $500,000","$500,000 to $750,000","$750,000 to $1,000,000"] },
@@ -801,13 +802,15 @@ const STEPS_A = [
   { key:"age", q:"What is your current age?", sub:"Age helps determine which carriers fit best.", input:"number" },
   { key:"contact", q:"Where should we send your quote?", contact:true }
 ];
-// Version B order: who you're protecting (tapped on the hero) -> ZIP -> what matters most
-// -> coverage -> work -> age -> contact. Same questions as A, ZIP moved from the hero into step 2.
+// Version B order: what you're building toward (tapped on the hero) -> ZIP -> cash value goal
+// -> beneficiary -> work -> income -> budget -> age -> contact. Same questions as A, ZIP moved into step 2.
 const ZIP_STEP = { key:"zip", q:"Great. What ZIP code are you in?", sub:"Plans and prices vary by state.", zip:true };
+// Owner (Nov 29 2026): the hero tap asks what you're building toward (the cash value
+// question), not who the beneficiary is. Beneficiary is still asked later in the quiz.
 const STEPS_B = [
-  STEPS_A.find(s=>s.key==="beneficiary"),
+  STEPS_A.find(s=>s.key==="iul_interest"),
   ZIP_STEP,
-  ...STEPS_A.filter(s=>s.key!=="beneficiary")
+  ...STEPS_A.filter(s=>s.key!=="iul_interest")
 ];
 const STEPS = window.ABCA_AB==="B" ? STEPS_B : STEPS_A;
 // "What matters most" = cash value -> the coverage screen asks for a cash value goal
@@ -833,10 +836,10 @@ function changeZip(){
   form.scrollIntoView({block:'center'});
   input.focus(); try{ input.select(); }catch(e){}
 }
-// Version B: the hero tap answers "Who are you protecting?" and opens the quiz on the ZIP step.
+// Version B: the hero tap answers "What are you building toward?" and opens the quiz on the ZIP step.
 function heroTap(val){
   if(quizOpen) return;
-  answers.beneficiary = val;
+  answers.iul_interest = STEPS_A.find(s=>s.key==="iul_interest").opts[val];
   startQuiz('', 'hero_tap', 1);
 }
 if(window.ABCA_AB==="B"){ const ih=document.getElementById('qIntroH'); if(ih) ih.textContent="Let’s see what you qualify for."; }
