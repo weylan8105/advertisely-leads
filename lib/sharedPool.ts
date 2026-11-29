@@ -113,7 +113,10 @@ const NURSE_CAMPAIGN_IDS = new Set(SHARED_POOL_CAMPAIGNS.nurse.ids);
 // "Meta - <form>", so they don't look like quiz leads; the form id puts them in
 // the same ABCA pool, priced and rotated like quiz leads. Advertisers' own ABCA
 // forms are owner-mapped and never reach this check.
-export const ABCA_INSTANT_FORM_IDS: ReadonlySet<string> = new Set(["1685933226880246"]);
+export const ABCA_INSTANT_FORM_IDS: ReadonlySet<string> = new Set([
+  "1685933226880246", // 11/29 open (no knockouts)
+  "2360628501423724", // 11/29 filtered (EW v7 questions + knockouts)
+]);
 
 /** The Meta campaign id a form lead kept in its raw data, if any. */
 function rawCampaignId(raw: unknown): string | null {

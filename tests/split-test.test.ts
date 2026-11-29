@@ -61,4 +61,24 @@ describe("split test scorecard", () => {
     const [open] = scoreSplitTest(ew, [lead("a", OPEN, { trashed: true }), lead("b", OPEN)], [], new Map());
     expect(open).toMatchObject({ leads: 2, trashed: 1 });
   });
+
+  it("only counts leads inside a test's own dates", () => {
+    const abca = SPLIT_TESTS.find((t) => t.key === "abca")!;
+    const FILT = abca.arms[1].campaignIds[0];
+    const leads = [
+      lead("a", FILT, { receivedDay: "2026-11-28" }),
+      lead("b", FILT, { receivedDay: "2026-11-30" }), // after the test ended early
+      lead("c", FILT, { receivedDay: "2026-11-20" }), // before it started
+    ];
+    const [, filtered] = scoreSplitTest(abca, leads, [], new Map());
+    expect(filtered.leads).toBe(1);
+  });
+
+  it("scores the three-arm ABCA page vs form test", () => {
+    const t = SPLIT_TESTS.find((x) => x.key === "abca-form")!;
+    expect(t.arms.map((a) => a.key)).toEqual(["page", "form-open", "form-filtered"]);
+    const leads = t.arms.map((a, i) => lead(String(i), a.campaignIds[0], { receivedDay: "2026-12-01" }));
+    const rows = scoreSplitTest(t, leads, [], new Map());
+    expect(rows.map((r) => r.leads)).toEqual([1, 1, 1]);
+  });
 });

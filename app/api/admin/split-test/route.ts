@@ -27,11 +27,17 @@ export async function GET() {
   const since = SPLIT_TESTS.reduce((m, t) => (t.since < m ? t.since : m), SPLIT_TESTS[0].since);
   const until = ymdInTz(new Date());
 
-  const [meta, leads] = await Promise.all([
-    getScorecardSpend(since, until),
+  // Each test counts spend over its own dates (a test ended early stops at its until day).
+  const lastDay = (t: (typeof SPLIT_TESTS)[number]) => (t.until && t.until < until ? t.until : until);
+  // A test that hasn't started yet has no range to ask Meta for (since would be after until).
+  const ranges = [...new Set(SPLIT_TESTS.filter((t) => t.since <= lastDay(t)).map((t) => `${t.since}|${lastDay(t)}`))];
+
+  const [spends, leads] = await Promise.all([
+    Promise.all(ranges.map((r) => getScorecardSpend(r.split("|")[0], r.split("|")[1]))),
     prisma.$queryRaw<SplitLead[]>`
       SELECT * FROM (
-        SELECT id, "rawFormData", "pipelineStage", "soldAt", "soldPremiumCents",
+        SELECT id, "rawFormData",
+               to_char((("receivedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS "receivedDay", "pipelineStage", "soldAt", "soldPremiumCents",
                ("trashedAt" IS NOT NULL) AS trashed,
                COALESCE(
                  CASE WHEN "utmCampaign" ~ '^[0-9]{10,}$' THEN "utmCampaign" END,
@@ -52,15 +58,19 @@ export async function GET() {
       })
     : [];
 
-  const spendByCampaign = new Map<string, number>();
-  for (const ad of meta.ads) {
-    if (!ad.campaignId) continue;
-    spendByCampaign.set(ad.campaignId, (spendByCampaign.get(ad.campaignId) ?? 0) + ad.spendCents);
-  }
+  const spendByRange = new Map<string, Map<string, number>>();
+  ranges.forEach((r, i) => {
+    const byCampaign = new Map<string, number>();
+    for (const ad of spends[i].ads) {
+      if (!ad.campaignId) continue;
+      byCampaign.set(ad.campaignId, (byCampaign.get(ad.campaignId) ?? 0) + ad.spendCents);
+    }
+    spendByRange.set(r, byCampaign);
+  });
 
   return NextResponse.json({
-    configured: meta.configured,
-    errors: meta.errors,
+    configured: spends.every((s) => s.configured),
+    errors: [...new Set(spends.flatMap((s) => s.errors))],
     until,
     tests: SPLIT_TESTS.map((t) => ({
       key: t.key,
@@ -68,7 +78,8 @@ export async function GET() {
       account: t.account,
       since: t.since,
       studyEnds: t.studyEnds,
-      arms: scoreSplitTest(t, leads, moves, spendByCampaign),
+      until: t.until ?? null,
+      arms: scoreSplitTest(t, leads, moves, spendByRange.get(`${t.since}|${lastDay(t)}`) ?? new Map()),
     })),
   });
 }

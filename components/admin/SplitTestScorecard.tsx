@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatCurrency, cn } from "@/lib/utils";
 
 interface Arm {
-  key: "open" | "filtered";
+  key: string;
   label: string;
   spendCents: number;
   leads: number;
@@ -27,6 +27,7 @@ interface Test {
   account: string;
   since: string;
   studyEnds: string;
+  until: string | null;
   arms: Arm[];
 }
 interface Data {
@@ -112,11 +113,14 @@ const METRICS: Metric[] = [
   },
 ];
 
+/** Index of the arm with the best value, or null while any arm is short on leads, a value is missing, or the best is tied. */
 function winner(m: Metric, arms: Arm[]): number | null {
-  if (!m.better || arms.length !== 2 || arms.some((a) => a.leads < MIN_LEADS)) return null;
-  const [x, y] = arms.map(m.value);
-  if (x == null || y == null || x === y) return null;
-  return (m.better === "low" ? x < y : x > y) ? 0 : 1;
+  if (!m.better || arms.length < 2 || arms.some((a) => a.leads < MIN_LEADS)) return null;
+  const vals = arms.map(m.value);
+  if (vals.some((v) => v == null)) return null;
+  const nums = vals as number[];
+  const best = m.better === "low" ? Math.min(...nums) : Math.max(...nums);
+  return nums.filter((v) => v === best).length === 1 ? nums.indexOf(best) : null;
 }
 
 /** Admin: the open vs filtered split test judged on lead quality, not Meta's cost per lead. */
@@ -156,7 +160,7 @@ export function SplitTestScorecard() {
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-semibold text-slate-900">{t.label}</h3>
               <span className="text-xs text-slate-500">
-                {t.since} to {data.until} · Meta&apos;s A/B study ends {t.studyEnds}
+                {t.since} to {t.until ?? data.until} · {t.until ? "Ended early" : <>Meta&apos;s A/B study ends {t.studyEnds}</>}
               </span>
             </div>
             {early && (

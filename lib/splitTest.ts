@@ -15,7 +15,7 @@ import { WON_STAGE_ID } from "@/data/pipeline";
 // leads), so nothing else in the account can leak in.
 
 export interface SplitArm {
-  key: "open" | "filtered";
+  key: string;
   label: string;
   campaignIds: string[];
 }
@@ -28,7 +28,9 @@ export interface SplitTest {
   since: string;
   /** Last day of Meta's A/B study. */
   studyEnds: string;
-  arms: [SplitArm, SplitArm];
+  /** Last day (America/Chicago) counted, when the test was ended early. Leads and spend after it are left out. */
+  until?: string;
+  arms: SplitArm[];
 }
 
 export const SPLIT_TESTS: SplitTest[] = [
@@ -48,10 +50,30 @@ export const SPLIT_TESTS: SplitTest[] = [
     label: "ABCA: landing page",
     account: "ABCA",
     since: "2026-11-24",
-    studyEnds: "2026-12-09",
+    // Ended early on Nov 29 for the page vs instant form test below. The
+    // filtered campaign now runs the knockout instant form, so nothing after
+    // Nov 29 belongs to this test.
+    studyEnds: "2026-11-29",
+    until: "2026-11-29",
     arms: [
       { key: "open", label: "Open (/open page, no knockouts)", campaignIds: ["120251118033170207"] },
       { key: "filtered", label: "Filtered (knockout page /)", campaignIds: ["120251118295040207"] },
+    ],
+  },
+  {
+    // Page vs instant form (owner, Nov 29 2026): the same 32 ads in each arm,
+    // only the destination differs. The filtered campaign's old page ad sets
+    // are paused; it now runs the knockout form (same questions and knockouts
+    // as EW v7). Forms: open 1685933226880246, filtered 2360628501423724.
+    key: "abca-form",
+    label: "ABCA: landing page vs instant form",
+    account: "ABCA",
+    since: "2026-11-30",
+    studyEnds: "2026-12-13",
+    arms: [
+      { key: "page", label: "Page (/open, no knockouts)", campaignIds: ["120251118033170207"] },
+      { key: "form-open", label: "Instant form, no knockouts", campaignIds: ["120251184285470207"] },
+      { key: "form-filtered", label: "Instant form, knockouts", campaignIds: ["120251118295040207"] },
     ],
   },
 ];
@@ -66,6 +88,8 @@ const APP_LABEL_RE = /^Moved to "(Underwriting|Approved|Issued Not Paid|Issued P
 export interface SplitLead {
   id: string;
   campaignId: string;
+  /** Day the lead came in (YYYY-MM-DD, America/Chicago). When set, leads outside the test's dates are skipped. */
+  receivedDay?: string;
   rawFormData: unknown;
   pipelineStage: string | null;
   soldAt: Date | null;
@@ -137,6 +161,7 @@ export function scoreSplitTest(
     };
     for (const lead of leads) {
       if (!ids.has(lead.campaignId)) continue;
+      if (lead.receivedDay && (lead.receivedDay < test.since || (test.until && lead.receivedDay > test.until))) continue;
       const lm = movesByLead.get(lead.id) ?? [];
       s.leads++;
       if (lead.trashed) s.trashed++;
