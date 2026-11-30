@@ -127,6 +127,19 @@ function rawCampaignId(raw: unknown): string | null {
   }
 }
 
+/**
+ * Every Meta form id a lead kept in its raw data. The direct Meta poller stores a
+ * top-level `form_id`; GHL nests it as `formId` inside the contact's attribution
+ * (a JSON string), so both are found by scanning the serialized payload.
+ */
+function rawFormIds(raw: unknown): string[] {
+  try {
+    return [...JSON.stringify(raw ?? {}).matchAll(/form_?id[^0-9]{1,12}([0-9]{10,})/gi)].map((m) => m[1]);
+  } catch {
+    return [];
+  }
+}
+
 type PoolLead = {
   source: string | null;
   rawFormData: unknown;
@@ -141,7 +154,7 @@ export function sharedPoolOf(lead: PoolLead): SharedPool | null {
   if (src.includes("early-retirement-quiz")) return "abca";
   const raw = (lead.rawFormData && typeof lead.rawFormData === "object" ? lead.rawFormData : {}) as Record<string, unknown>;
   if (String(raw[ADVERTISER_NAME_KEY] ?? "").trim()) return null; // a client's own campaign lead
-  if (ABCA_INSTANT_FORM_IDS.has(String(raw.form_id ?? "").trim())) return "abca";
+  if (rawFormIds(lead.rawFormData).some((id) => ABCA_INSTANT_FORM_IDS.has(id))) return "abca";
   if (/^\s*advertisely advertiser/i.test(lead.campaignName ?? "")) return null; // a client's campaign
   // Essential Workers ad account: by campaign id (some leads keep only that) or "EWWS - …" name.
   const campaignId = rawCampaignId(lead.rawFormData);

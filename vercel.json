@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/meta-leads",
-      "schedule": "0 12 * * *"
+      "schedule": "*/15 * * * *"
     },
     {
       "path": "/api/cron/empty-trash",

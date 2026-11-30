@@ -33,6 +33,11 @@ describe("shared lead pool", () => {
     expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 11/29 v1", rawFormData: { form_id: "1685933226880246", campaignId: "1" }, packageId: "blue-collar-iul" })).toBe("abca");
     expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 11/29 v1", rawFormData: { form_id: "1685933226880246", advertiser_name: "Jace Jensen" }, packageId: "blue-collar-iul" })).toBeNull();
     expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 11/29 FILTERED v1", rawFormData: { form_id: "2360628501423724", campaignId: "120251118295040207" }, packageId: "blue-collar-iul" })).toBe("abca");
+    // Through GHL (Nov 30 2026): the form id sits inside the contact's attribution, a JSON string.
+    const ghlContact = JSON.stringify({ lastAttributionSource: { formId: "1685933226880246", campaignId: "120251184285470207" } });
+    expect(sharedPoolOf({ source: "facebook", rawFormData: { contact: ghlContact }, packageId: "blue-collar-iul" })).toBe("abca");
+    const ewContact = JSON.stringify({ lastAttributionSource: { formId: "1176358311622999", campaignId: "120251958292870396" } });
+    expect(sharedPoolOf({ source: "facebook", rawFormData: { contact: ewContact }, packageId: "blue-collar-iul" })).not.toBe("abca");
     expect(sharedPoolOf({ source: "facebook", rawFormData: {}, campaignName: "Blue Collar ER - Updated Messaging OTP", packageId: "blue-collar-iul" })).toBe("ew");
     // A client's own campaign leads stay out.
     expect(sharedPoolOf({ source: "facebook", rawFormData: { advertiser_name: "Jace Jensen" }, campaignName: "Advertisely Advertiser - Jace Jensen", packageId: "blue-collar-iul" })).toBeNull();
