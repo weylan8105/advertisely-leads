@@ -26,6 +26,18 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     until: "2026-11-28T06:00:00.000Z",
     why: "owner request: no leads Nov 20–27",
   },
+  {
+    // Owner, Nov 30 2026: "Pause leads getting delivered to Luke until our cost
+    // per lead is below $55 on average." He pays $55/lead; our blended cost per
+    // lead is well above that, so every lead we send him is a loss. OPEN-ENDED:
+    // there is no end date. Lift it by setting `until` to the resume time (or
+    // deleting this entry) and deploying, once the owner confirms CPL < $55.
+    userId: "cmu1muk4m0000jp043c27hqht",
+    name: "Luke Scheffers",
+    from: "2026-11-30T00:00:00.000Z",
+    until: "2099-01-01T00:00:00.000Z",
+    why: "owner request: hold until average cost per lead is under $55",
+  },
 ];
 
 /** Is this client inside one of their pause windows right now (or at `at`)? */

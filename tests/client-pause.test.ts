@@ -46,6 +46,19 @@ describe("Luke Scheffers: paused Nov 20 through Nov 27 (Central)", () => {
   });
 });
 
+describe("Luke Scheffers: held from Nov 30 until cost per lead is under $55 (open-ended)", () => {
+  it("is held from Nov 30 on, with no end date", () => {
+    expect(isClientPaused(LUKE, at("2026-11-29T23:59:59Z"))).toBe(false);
+    expect(isClientPaused(LUKE, at("2026-11-30T00:00:00Z"))).toBe(true);
+    expect(isClientPaused(LUKE, at("2026-12-25T18:00:00Z"))).toBe(true);
+    expect(isClientPaused(LUKE, at("2027-06-01T18:00:00Z"))).toBe(true);
+  });
+
+  it("holds nobody else", () => {
+    expect(isClientPaused("someone_else", at("2026-12-05T18:00:00Z"))).toBe(false);
+  });
+});
+
 describe("fulfillOrder for a paused client", () => {
   const order = (userId: string, over: Record<string, unknown> = {}) => ({
     id: "ord_1", userId, quantity: 50, status: "DELIVERING", packageId: "iul-fresh",
