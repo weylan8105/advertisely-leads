@@ -725,3 +725,40 @@ export async function sendGoldmineLeadAlertEmail({
 </td></tr></table></td></tr></table></body></html>`;
   return sendEmail({ to: toEmail, subject, html });
 }
+
+/** Missing-leads alarm (lib/leadGapAlarm.ts): campaigns whose Meta leads aren't arriving. */
+export async function sendLeadGapEmail({
+  toEmail,
+  gaps,
+  since,
+  until,
+}: {
+  toEmail: string;
+  gaps: { campaignName: string; campaignId: string; metaLeads: number; arrived: number }[];
+  since: string;
+  until: string;
+}) {
+  const missing = gaps.reduce((t, g) => t + Math.max(0, g.metaLeads - g.arrived), 0);
+  const subject = `🚨 ${missing} lead${missing === 1 ? "" : "s"} at Meta never reached Advertisely`;
+  const rows = gaps
+    .map(
+      (g) => `<tr style="border-bottom:1px solid #eef2f7;">
+<td style="padding:10px;font-size:13px;font-weight:600;color:#0f172a;">${escapeHtml(g.campaignName)}<div style="font-size:11px;color:#94a3b8;font-weight:400;">${escapeHtml(g.campaignId)}</div></td>
+<td style="padding:10px;font-size:13px;font-weight:700;color:#0f172a;text-align:center;">${g.metaLeads}</td>
+<td style="padding:10px;font-size:13px;font-weight:700;color:#dc2626;text-align:center;">${g.arrived}</td></tr>`,
+    )
+    .join("");
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:40px 20px;"><tr><td align="center">
+<table width="640" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
+<tr><td style="background:#dc2626;padding:24px 32px;"><div style="color:#fff;font-size:20px;font-weight:700;">Advertisely</div><div style="color:#fca5a5;font-size:13px;margin-top:2px;">Missing leads, ${escapeHtml(since)} to ${escapeHtml(until)}</div></td></tr>
+<tr><td style="padding:28px 32px;">
+<p style="margin:0 0 18px;font-size:14px;color:#475569;line-height:1.6;">Meta counted leads on these campaigns that never arrived in Advertisely. Check that the campaign's form is in a GHL workflow (or linked under Meta ingestion) and that its landing page is submitting. The leads are still at Meta and can be pulled in once the form is linked.</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;overflow:hidden;margin:8px 0 20px;">
+<thead><tr style="background:#0f172a;text-align:left;"><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;">Campaign</th><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;text-align:center;">Meta leads</th><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;text-align:center;">Arrived</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<div style="text-align:center;margin:4px 0 8px;"><a href="https://advertisely.io/admin" style="display:inline-block;background:#dc2626;color:#fff;font-size:14px;font-weight:600;padding:12px 28px;border-radius:8px;text-decoration:none;">Open Admin Console →</a></div>
+</td></tr></table></td></tr></table></body></html>`;
+  return sendEmail({ to: toEmail, subject, html });
+}
