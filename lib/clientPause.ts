@@ -38,6 +38,19 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     until: "2099-01-01T00:00:00.000Z",
     why: "owner request: hold until average cost per lead is under $55",
   },
+  {
+    // Owner, Nov 30 2026: "Pause. Angelo's ad spend." His own Meta campaign
+    // (Advertisely Advertiser - Angelo Rodriguez) was already paused, so his
+    // spend was the shared-pool leads charged to his ad budget ($110–150 each
+    // since Nov 24). With this he takes no shared-pool turns and gets no new
+    // charges. OPEN-ENDED: lift by setting `until` (or deleting this entry) and
+    // deploying, only when the owner says so.
+    userId: "cmw1767bb0000if089zvs8lye",
+    name: "Angelo Rodriguez",
+    from: "2026-11-30T00:00:00.000Z",
+    until: "2099-01-01T00:00:00.000Z",
+    why: "owner request: pause Angelo's ad spend",
+  },
 ];
 
 /** Is this client inside one of their pause windows right now (or at `at`)? */
