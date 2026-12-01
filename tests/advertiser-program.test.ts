@@ -376,7 +376,7 @@ describe("prepaid program cover (Luke, Dec 1 2026)", () => {
   const LUKE = "cmu1muk4m0000jp043c27hqht";
   const ORDER = "cmwitauu80003jt08vvo9tj53";
   const covered = { errors: [], balanceCents: 275_500, costPerLeadCents: null, spendCents: 0, leads: 0,
-    program: { member: true, joined: false, mustJoin: false, legacyUntil: null, prepaidCoverLeftCents: 275_500 } };
+    program: { member: true, joined: false, mustJoin: false, legacyUntil: null, noManagementFee: true, prepaidCoverLeftCents: 275_500 } };
 
   it("is $2,755 of shared-lead charges, after his 11/16 order", () => {
     const c = program.prepaidProgramCover(LUKE)!;
@@ -394,7 +394,11 @@ describe("prepaid program cover (Luke, Dec 1 2026)", () => {
     expect(await sharedClientSlots("TX", "abca")).toEqual([]);
     orders[0].status = "DELIVERED";
     const slots = await sharedClientSlots("TX", "abca");
-    expect(slots.map((x) => [x.userId, x.cplCents, !!x.program])).toEqual([[LUKE, program.programLeadPriceCents(2_045), true]]);
+    // Owner waived the 20% management fee: cost per lead + 3% card fee.
+    expect(slots.map((x) => [x.userId, x.cplCents, !!x.program, !!x.noManagementFee])).toEqual([
+      [LUKE, program.programLeadPriceCents(2_045, { noManagementFee: true }), true, true],
+    ]);
+    expect(program.prepaidProgramCover(LUKE)!.noManagementFee).toBe(true);
   });
 
   it("waits when the order can't be read", async () => {

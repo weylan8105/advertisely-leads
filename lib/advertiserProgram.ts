@@ -101,13 +101,13 @@ export const PROGRAM_PROMO_CODES: Record<
 // A lead buyer moved onto the program with ad spend they already paid for. They
 // count as a member (leads priced like any member's: cost + 20% + 3%) with no
 // $500 membership and nothing to join, until their shared-lead charges since
-// `since` reach `capCents`. After that they're a regular client: leads stop
+// `since` reach `capCents` (noManagementFee: cost + 3% only while covered). After that they're a regular client: leads stop
 // until they join the program like anyone else.
 // afterOrderId: they take no shared-pool turns as a client until this lead order
 // is complete (their turns fill that order first).
 export const PREPAID_PROGRAM_COVER: Record<
   string,
-  { name: string; capCents: number; since: string; afterOrderId?: string; why: string }
+  { name: string; capCents: number; since: string; afterOrderId?: string; noManagementFee?: boolean; why: string }
 > = {
   // Owner, Dec 1 2026: Luke finishes his 11/16 order (37 of 50 then), then his
   // paid 11/23 week ($2,755 billed; the order, closed undelivered, said $2,750) becomes ad spend in the program.
@@ -118,6 +118,8 @@ export const PREPAID_PROGRAM_COVER: Record<
     capCents: 275_500,
     since: "2026-12-01T00:00:00.000Z",
     afterOrderId: "cmwitauu80003jt08vvo9tj53",
+    // Owner, Dec 1 2026: "Waive the 20% fee" — cost per lead + 3% card fee only.
+    noManagementFee: true,
     why: "11/23 week ($2,755) moved to program ad spend; $1,000 paid directly",
   },
 };

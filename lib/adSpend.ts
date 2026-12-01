@@ -723,8 +723,9 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
         waiver.onWaiverTeam &&
         cardPayments.subscriptions.some((x) => x.program && x.feeWaived && ["active", "trialing", "past_due"].includes(x.status)),
       waiverEnded: waiverEnded(cardPayments.subscriptions, waiver),
-      noManagementFee: (noManagementFeeLeftCents ?? 0) > 0,
-      noManagementFeeLeftCents,
+      // A prepaid cover can waive the management fee for as long as it lasts.
+      noManagementFee: (noManagementFeeLeftCents ?? 0) > 0 || (coverActive && !!cover?.noManagementFee),
+      noManagementFeeLeftCents: coverActive && cover?.noManagementFee ? coverLeftCents : noManagementFeeLeftCents,
       prepaidCoverLeftCents: cover ? coverLeftCents : null,
     },
     autoPause: user.adSpendAutoPause,
