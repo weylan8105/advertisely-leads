@@ -48,10 +48,11 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     // since Nov 24). With this he takes no shared-pool turns and gets no new
     // charges. OPEN-ENDED: lift by setting `until` (or deleting this entry) and
     // deploying, only when the owner says so.
+    // LIFTED Dec 1 2026 — owner: "Turn on Angelo's adspend".
     userId: "cmw1767bb0000if089zvs8lye",
     name: "Angelo Rodriguez",
     from: "2026-11-30T00:00:00.000Z",
-    until: "2099-01-01T00:00:00.000Z",
+    until: "2026-12-01T23:20:00.000Z",
     why: "owner request: pause Angelo's ad spend",
   },
 ];
