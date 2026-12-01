@@ -97,7 +97,37 @@ export const PROGRAM_PROMO_CODES: Record<
   },
 };
 
-export const normalizePromoCode = (code: unknown) => String(code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+// ─── Prepaid program cover (owner directive, Dec 1 2026) ─────────────────────
+// A lead buyer moved onto the program with ad spend they already paid for. They
+// count as a member (leads priced like any member's: cost + 20% + 3%) with no
+// $500 membership and nothing to join, until their shared-lead charges since
+// `since` reach `capCents`. After that they're a regular client: leads stop
+// until they join the program like anyone else.
+// afterOrderId: they take no shared-pool turns as a client until this lead order
+// is complete (their turns fill that order first).
+export const PREPAID_PROGRAM_COVER: Record<
+  string,
+  { name: string; capCents: number; since: string; afterOrderId?: string; why: string }
+> = {
+  // Owner, Dec 1 2026: Luke finishes his 11/16 order (37 of 50 then), then his
+  // paid 11/23 week ($2,755 billed; the order, closed undelivered, said $2,750) becomes ad spend in the program.
+  // "He already paid his $1,000" (LUKE1000), so no joining and no $500 every 2
+  // weeks; once the $2,755 is spent he's charged and treated like a regular client.
+  cmu1muk4m0000jp043c27hqht: {
+    name: "Luke Scheffers",
+    capCents: 275_500,
+    since: "2026-12-01T00:00:00.000Z",
+    afterOrderId: "cmwitauu80003jt08vvo9tj53",
+    why: "11/23 week ($2,755) moved to program ad spend; $1,000 paid directly",
+  },
+};
+
+export const prepaidProgramCover = (userId: string) => PREPAID_PROGRAM_COVER[userId] ?? null;
+
+/** Prepaid cover left (cents): cap minus shared-lead charges since it started. */
+export const prepaidCoverLeftCents = (capCents: number, chargedSinceCents: number) => Math.max(0, capCents - chargedSinceCents);
+
+export const normalizePromoCode =(code: unknown) => String(code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** Check a promo code for this account: the free days it gives, or why it can't be used. */
 export function programPromo(

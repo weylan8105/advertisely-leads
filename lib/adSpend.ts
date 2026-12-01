@@ -19,7 +19,7 @@ import { stripe } from "./stripe";
 import { setCampaignStatus, setCampaignSpendCap, setDailyBudget } from "./metaAds";
 import { isPaidInFeeAdvertiser } from "./paidInFeeTeams";
 import { adSpendOrders, type AdSpendOrder } from "./adSpendOrders";
-import { ADVERTISER_PROGRAM_KIND, hasJoinedProgram, isProgramMember, legacyCoverEnds, mustJoinProgram, onFeeWaiverTeam, promoNoManagementFeeCents, waiverEnded } from "./advertiserProgram";
+import { ADVERTISER_PROGRAM_KIND, hasJoinedProgram, isProgramMember, legacyCoverEnds, mustJoinProgram, onFeeWaiverTeam, prepaidCoverLeftCents, prepaidProgramCover, promoNoManagementFeeCents, waiverEnded } from "./advertiserProgram";
 
 export const PROCESSING_FEE_RATE = 0.03; // of each payment
 export const SERVICE_FEE_RATE = 0.2;
@@ -536,6 +536,7 @@ export interface AdSpendSummary {
     waiverEnded: boolean; // had a waived membership, but left the team, so it no longer counts
     noManagementFee: boolean; // their promo code waives the management fee on their leads right now
     noManagementFeeLeftCents: number | null; // shared-lead spend left before the management fee starts (promo members)
+    prepaidCoverLeftCents: number | null; // PREPAID_PROGRAM_COVER: prepaid ad spend left before they must join (null = none)
   };
   autoPause: boolean;
   pausedForBudget: boolean;
@@ -616,7 +617,16 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
     lastSharedLeadCents(user.id).catch(() => null),
   ]);
   // A promo code that waives the management fee on the first stretch of spend (PROGRAM_PROMO_CODES).
-  const isMember = isProgramMember(cardPayments.subscriptions, waiver);
+  // Prepaid cover (PREPAID_PROGRAM_COVER): a member without a membership until their prepaid spend is used.
+  const cover = prepaidProgramCover(user.id);
+  let coverLeftCents: number | null = null;
+  if (cover) {
+    const used = await sharedLeadCharges(user.id, new Date(cover.since)).catch(() => null);
+    if (used === null) errors.push("Prepaid cover: couldn't read the shared-lead charges.");
+    coverLeftCents = used === null ? null : prepaidCoverLeftCents(cover.capCents, used);
+  }
+  const coverActive = (coverLeftCents ?? 0) > 0;
+  const isMember = isProgramMember(cardPayments.subscriptions, waiver) || coverActive;
   const promoSub = isMember
     ? cardPayments.subscriptions.find(
         (x) => x.program && ["active", "trialing", "past_due"].includes(x.status) && promoNoManagementFeeCents(x.promoCode, user.id) > 0,
@@ -698,12 +708,14 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
     program: {
       member: isMember,
       joined: hasJoinedProgram(cardPayments.subscriptions),
-      mustJoin: mustJoinProgram(user.email, cardPayments.subscriptions, new Date(), {
-        ...waiver,
-        uplineEmails,
-        // Never hold someone back on a Stripe read that failed.
-        sharedPoolOnly: sharedPoolOnly && !errors.some((e) => e.startsWith("Stripe")),
-      }),
+      mustJoin:
+        !coverActive &&
+        mustJoinProgram(user.email, cardPayments.subscriptions, new Date(), {
+          ...waiver,
+          uplineEmails,
+          // Never hold someone back on a Stripe read that failed.
+          sharedPoolOnly: sharedPoolOnly && !errors.some((e) => e.startsWith("Stripe")),
+        }),
       legacyUntil: legacyCoverEnds(user.email, uplineEmails)?.ends.toISOString() ?? null,
       legacyViaTeam: legacyCoverEnds(user.email, uplineEmails)?.viaTeam ?? false,
       feeWaiverTeam: waiver.onWaiverTeam,
@@ -713,6 +725,7 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
       waiverEnded: waiverEnded(cardPayments.subscriptions, waiver),
       noManagementFee: (noManagementFeeLeftCents ?? 0) > 0,
       noManagementFeeLeftCents,
+      prepaidCoverLeftCents: cover ? coverLeftCents : null,
     },
     autoPause: user.adSpendAutoPause,
     pausedForBudget: user.adSpendPausedCampaignIds.length > 0,

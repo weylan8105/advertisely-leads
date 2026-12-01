@@ -4,7 +4,7 @@ import { getAdSpendSummary, forgetAdSpendSummary, SHARED_LEAD_METHOD } from "./a
 import { deliverLeadToOwner } from "./house";
 import { HOUSE_EMAIL, isHouseUser } from "./housePause";
 import { NURSE_LEAD_TYPE, BLUE_COLLAR_LEAD_TYPE, leadTypeOn } from "./leadTypes";
-import { programLeadPriceCents } from "./advertiserProgram";
+import { prepaidProgramCover, programLeadPriceCents } from "./advertiserProgram";
 
 // ─── Shared lead pool (owner directive, Nov 13 2026) ─────────────────────────
 // Only two lead sources come in at a reasonable price: the Enhanced Wealth page
@@ -430,12 +430,15 @@ export async function sharedClientSlots(state: string | null, pool: SharedPool):
   // Read every balance at once: with more clients in the pool, one at a time
   // would hold up the lead that's waiting to be routed.
   const summaries = await Promise.all(licensed.map((c) => getAdSpendSummary(c.id).catch(() => null)));
+  const waitingOnOrder = await clientsWaitingOnOrder(licensed.map((c) => c.id));
   const out: ClientSlot[] = [];
   for (const [i, c] of licensed.entries()) {
     const s = summaries[i];
     if (!s || s.errors.length) continue;
     // Past their November cover, or their membership has ended: nothing until they join the Advertiser Program.
     if (s.program.mustJoin) continue;
+    // A prepaid cover that starts once a lead order is complete: that order fills first.
+    if (waitingOnOrder.has(c.id)) continue;
     // Free while their cost per lead is above the target (no balance needed).
     if (isFreeUntilCplClient(c.email) && needsFreeLeads(s)) {
       out.push({ userId: c.id, name: c.name?.trim() || c.email, cplCents: 0, free: true });
@@ -452,6 +455,24 @@ export async function sharedClientSlots(state: string | null, pool: SharedPool):
     });
   }
   return out;
+}
+
+/**
+ * Clients whose prepaid cover (PREPAID_PROGRAM_COVER) waits on a lead order
+ * that isn't complete yet. A failed read counts as waiting (no client turn on a
+ * guess; the order keeps filling either way).
+ */
+export async function clientsWaitingOnOrder(userIds: string[]): Promise<Set<string>> {
+  const pending = userIds
+    .map((id) => ({ id, orderId: prepaidProgramCover(id)?.afterOrderId }))
+    .filter((x): x is { id: string; orderId: string } => !!x.orderId);
+  if (!pending.length || !prisma) return new Set();
+  const orders = await prisma.order
+    .findMany({ where: { id: { in: pending.map((x) => x.orderId) } }, select: { id: true, status: true } })
+    .catch(() => null);
+  if (!orders) return new Set(pending.map((x) => x.id));
+  const done = new Set(orders.filter((o) => o.status === "DELIVERED" || o.status === "REFUNDED").map((o) => o.id));
+  return new Set(pending.filter((x) => !done.has(x.orderId)).map((x) => x.id));
 }
 
 /** Deliver a shared lead to a client and charge their ad budget. */

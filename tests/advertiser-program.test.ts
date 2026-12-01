@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const payments: any[] = [];
 const users: Record<string, any> = {};
+const orders: { id: string; status: string }[] = [];
 const tx = {
   $executeRaw: vi.fn(async () => 0),
   adSpendPayment: {
@@ -25,6 +26,7 @@ const db = {
     findMany: vi.fn(async () => Object.values(users)),
   },
   leadSubscription: { upsert: vi.fn() },
+  order: { findMany: vi.fn(async ({ where }: any) => orders.filter((o) => where.id.in.includes(o.id))) },
   membership: { count: vi.fn(async ({ where }: any) => (where.userId === "EW_AGENT" && where.organizationId.in.includes("cmsdc9be50001l4045uljpthc") ? 1 : 0)) },
 };
 vi.mock("@/lib/prisma", () => ({ isDatabaseConfigured: true, get prisma() { return db; } }));
@@ -73,6 +75,7 @@ const DEC = (d: number, h = 12) => new Date(Date.UTC(2026, 11, d, h));
 
 beforeEach(() => {
   payments.length = 0;
+  orders.length = 0;
   for (const k of Object.keys(users)) delete users[k];
   vi.clearAllMocks();
 });
@@ -366,5 +369,38 @@ describe("Enhanced Wealth team: membership fee waived", () => {
     } as any;
     expect(await recordProgramInvoice(inv)).toBe(true); // the program's, so the lead subscription leaves it alone
     expect(payments).toHaveLength(0);
+  });
+});
+
+describe("prepaid program cover (Luke, Dec 1 2026)", () => {
+  const LUKE = "cmu1muk4m0000jp043c27hqht";
+  const ORDER = "cmwitauu80003jt08vvo9tj53";
+  const covered = { errors: [], balanceCents: 275_500, costPerLeadCents: null, spendCents: 0, leads: 0,
+    program: { member: true, joined: false, mustJoin: false, legacyUntil: null, prepaidCoverLeftCents: 275_500 } };
+
+  it("is $2,755 of shared-lead charges, after his 11/16 order", () => {
+    const c = program.prepaidProgramCover(LUKE)!;
+    expect(c.capCents).toBe(275_500);
+    expect(c.afterOrderId).toBe(ORDER);
+    expect(program.prepaidProgramCover("someone-else")).toBeNull();
+    expect(program.prepaidCoverLeftCents(275_500, 100_000)).toBe(175_500);
+    expect(program.prepaidCoverLeftCents(275_500, 280_000)).toBe(0);
+  });
+
+  it("takes no client turn until his order is complete, then is priced as a member", async () => {
+    users[LUKE] = { id: LUKE, name: "Luke Scheffers", email: "luke@new.test", licensedStates: ["TX"], leadTypes: [] };
+    getAdSpendSummary.mockResolvedValue(covered);
+    orders.push({ id: ORDER, status: "DELIVERING" });
+    expect(await sharedClientSlots("TX", "abca")).toEqual([]);
+    orders[0].status = "DELIVERED";
+    const slots = await sharedClientSlots("TX", "abca");
+    expect(slots.map((x) => [x.userId, x.cplCents, !!x.program])).toEqual([[LUKE, program.programLeadPriceCents(2_045), true]]);
+  });
+
+  it("waits when the order can't be read", async () => {
+    users[LUKE] = { id: LUKE, name: "Luke Scheffers", email: "luke@new.test", licensedStates: ["TX"], leadTypes: [] };
+    getAdSpendSummary.mockResolvedValue(covered);
+    db.order.findMany.mockRejectedValueOnce(new Error("db down"));
+    expect(await sharedClientSlots("TX", "abca")).toEqual([]);
   });
 });

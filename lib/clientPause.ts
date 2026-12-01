@@ -34,9 +34,12 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     // deleting this entry) and deploying, once the owner confirms CPL < $55.
     userId: "cmu1muk4m0000jp043c27hqht",
     name: "Luke Scheffers",
+    // LIFTED Dec 1 2026 (owner): finish his 11/16 order (37 of 50) starting
+    // today; his 11/23 order became program ad spend (PREPAID_PROGRAM_COVER in
+    // lib/advertiserProgram.ts), so nothing more is owed at $55.
     from: "2026-11-30T00:00:00.000Z",
-    until: "2099-01-01T00:00:00.000Z",
-    why: "owner request: hold until average cost per lead is under $55",
+    until: "2026-12-01T20:30:00.000Z",
+    why: "owner request: hold until average cost per lead is under $55 (lifted Dec 1)",
   },
   {
     // Owner, Nov 30 2026: "Pause. Angelo's ad spend." His own Meta campaign
