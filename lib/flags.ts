@@ -7,10 +7,12 @@
  *
  * To resume sales: set this to false and redeploy.
  */
-export const LEADS_PURCHASE_PAUSED = false;
+// Dec 1 2026 (owner): Buy leads shows OUT OF STOCK in the marketplace. Leads
+// come through the Advertiser Program; its deposits don't go through this switch.
+export const LEADS_PURCHASE_PAUSED = true;
 
 export const PURCHASE_PAUSED_MESSAGE =
-  "Lead purchasing is paused right now. We'll be back online shortly — thanks for your patience.";
+  "Leads are out of stock right now. For leads at our cost, join the Advertiser Program.";
 
 /**
  * Weekly "Subscribe & Save" lead subscription rollout.

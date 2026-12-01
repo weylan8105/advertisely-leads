@@ -109,9 +109,15 @@ export function ProductGroupCard({ group, onAdded }: { group: ProductGroup; onAd
   return (
     <Card className="relative flex flex-col overflow-hidden ring-1 ring-brand-red/30 shadow-[0_24px_80px_-16px_rgba(220,38,38,0.18)]">
       <div className="absolute top-4 right-4 z-10">
-        <Badge variant="success">
-          <Sparkles className="h-3 w-3 mr-1" /> Available now
-        </Badge>
+        {LEADS_PURCHASE_PAUSED ? (
+          <Badge variant="muted">
+            <Lock className="h-3 w-3 mr-1" /> Out of stock
+          </Badge>
+        ) : (
+          <Badge variant="success">
+            <Sparkles className="h-3 w-3 mr-1" /> Available now
+          </Badge>
+        )}
       </div>
       <div className="p-6 flex-1 flex flex-col">
         <h3 className="text-lg font-semibold tracking-tight pr-28">{group.name}</h3>
@@ -245,7 +251,7 @@ export function ProductGroupCard({ group, onAdded }: { group: ProductGroup; onAd
         <Button className="mt-3 w-full" onClick={add} disabled={belowMin || LEADS_PURCHASE_PAUSED}>
           {LEADS_PURCHASE_PAUSED ? (
             <>
-              <Lock className="h-4 w-4" /> Purchasing paused
+              <Lock className="h-4 w-4" /> Out of stock
             </>
           ) : justAdded ? (
             <>

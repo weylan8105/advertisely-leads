@@ -6,7 +6,6 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MarketplaceTabs } from "@/components/marketplace/MarketplaceTabs";
 import { MarketplaceHeaderBadges, ReplacementDisclaimer } from "@/components/marketplace/MarketplaceTabAware";
-import { LEADS_PURCHASE_PAUSED, PURCHASE_PAUSED_MESSAGE } from "@/lib/flags";
 
 const TITLE = "IUL lead packages built for one job.";
 const DESCRIPTION =
@@ -16,12 +15,6 @@ const DESCRIPTION =
 function MarketplaceBody() {
   return (
     <>
-      {LEADS_PURCHASE_PAUSED && (
-        <div className="mb-6 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">
-          <span className="font-semibold">Purchasing is paused. </span>
-          {PURCHASE_PAUSED_MESSAGE}
-        </div>
-      )}
       <MarketplaceTabs />
 
       <div className="mt-10 rounded-xl border border-slate-200 bg-white p-5 text-xs text-muted-foreground">

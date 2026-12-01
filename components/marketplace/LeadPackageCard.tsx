@@ -97,7 +97,7 @@ export function LeadPackageCard({ pkg, highlight }: LeadPackageCardProps) {
           {LEADS_PURCHASE_PAUSED ? (
             <Button className="flex-1" size="sm" variant="subtle" disabled>
               <Lock className="h-3.5 w-3.5" />
-              Purchasing paused
+              Out of stock
             </Button>
           ) : isAvailable ? (
             <>

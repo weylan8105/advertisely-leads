@@ -177,10 +177,10 @@ export function CheckoutFlow({
     return (
       <Card className="p-10 text-center max-w-lg mx-auto">
         <ShoppingCart className="h-10 w-10 mx-auto text-slate-300 mb-4" />
-        <h2 className="text-xl font-semibold">Purchasing is paused</h2>
+        <h2 className="text-xl font-semibold">Out of stock</h2>
         <p className="mt-2 text-sm text-muted-foreground">{PURCHASE_PAUSED_MESSAGE}</p>
-        <Link href="/dashboard" className="inline-block mt-6">
-          <Button>Go to dashboard</Button>
+        <Link href="/marketplace?tab=advertise" className="inline-block mt-6">
+          <Button>See the Advertiser Program</Button>
         </Link>
       </Card>
     );
