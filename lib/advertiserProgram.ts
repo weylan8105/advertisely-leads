@@ -105,9 +105,11 @@ export const PROGRAM_PROMO_CODES: Record<
 // until they join the program like anyone else.
 // afterOrderId: they take no shared-pool turns as a client until this lead order
 // is complete (their turns fill that order first).
+// atCost: a November client's cover extended past its renewal date instead: not
+// a member, leads at the pool's cost per lead like November, until the cap.
 export const PREPAID_PROGRAM_COVER: Record<
   string,
-  { name: string; capCents: number; since: string; afterOrderId?: string; noManagementFee?: boolean; why: string }
+  { name: string; capCents: number; since: string; afterOrderId?: string; noManagementFee?: boolean; atCost?: boolean; why: string }
 > = {
   // Owner, Dec 1 2026: Luke finishes his 11/16 order (37 of 50 then), then his
   // paid 11/23 week ($2,755 billed; the order, closed undelivered, said $2,750) becomes ad spend in the program.
@@ -121,6 +123,17 @@ export const PREPAID_PROGRAM_COVER: Record<
     // Owner, Dec 1 2026: "Waive the 20% fee" — cost per lead + 3% card fee only.
     noManagementFee: true,
     why: "11/23 week ($2,755) moved to program ad spend; $1,000 paid directly",
+  },
+  // Owner, Dec 1 2026: Angelo's November cover (LEGACY_RETAINER_UNTIL) ended
+  // Dec 1 with $465.93 of ad budget left. "Extend until $465 spent": he keeps
+  // his November setup (pool cost per lead, no membership) until that's charged,
+  // then leads stop until he joins the program.
+  cmw1767bb0000if089zvs8lye: {
+    name: "Angelo Rodriguez",
+    capCents: 46_593,
+    since: "2026-12-02T00:19:00.000Z",
+    atCost: true,
+    why: "November cover extended until his $465.93 balance is spent",
   },
 };
 

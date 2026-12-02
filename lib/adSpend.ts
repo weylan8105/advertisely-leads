@@ -626,7 +626,8 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
     coverLeftCents = used === null ? null : prepaidCoverLeftCents(cover.capCents, used);
   }
   const coverActive = (coverLeftCents ?? 0) > 0;
-  const isMember = isProgramMember(cardPayments.subscriptions, waiver) || coverActive;
+  // An atCost cover keeps a November client on their November pricing (not a member).
+  const isMember = isProgramMember(cardPayments.subscriptions, waiver) || (coverActive && !cover?.atCost);
   const promoSub = isMember
     ? cardPayments.subscriptions.find(
         (x) => x.program && ["active", "trialing", "past_due"].includes(x.status) && promoNoManagementFeeCents(x.promoCode, user.id) > 0,
@@ -724,7 +725,7 @@ export async function getAdSpendSummary(userId: string, opts: { fresh?: boolean 
         cardPayments.subscriptions.some((x) => x.program && x.feeWaived && ["active", "trialing", "past_due"].includes(x.status)),
       waiverEnded: waiverEnded(cardPayments.subscriptions, waiver),
       // A prepaid cover can waive the management fee for as long as it lasts.
-      noManagementFee: (noManagementFeeLeftCents ?? 0) > 0 || (coverActive && !!cover?.noManagementFee),
+      noManagementFee: (noManagementFeeLeftCents ?? 0) > 0 || (coverActive && !cover?.atCost && !!cover?.noManagementFee),
       noManagementFeeLeftCents: coverActive && cover?.noManagementFee ? coverLeftCents : noManagementFeeLeftCents,
       prepaidCoverLeftCents: cover ? coverLeftCents : null,
     },

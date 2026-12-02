@@ -408,3 +408,25 @@ describe("prepaid program cover (Luke, Dec 1 2026)", () => {
     expect(await sharedClientSlots("TX", "abca")).toEqual([]);
   });
 });
+
+describe("November cover extended until the balance is spent (Angelo, Dec 1 2026)", () => {
+  const ANGELO = "cmw1767bb0000if089zvs8lye";
+  it("is $465.93 of shared-lead charges at the pool's cost, no membership", () => {
+    const c = program.prepaidProgramCover(ANGELO)!;
+    expect(c.capCents).toBe(46_593);
+    expect(c.atCost).toBe(true);
+    expect(c.afterOrderId).toBeUndefined();
+    expect(program.prepaidCoverLeftCents(46_593, 46_593)).toBe(0);
+  });
+
+  it("is priced at the pool's cost per lead while covered", async () => {
+    users[ANGELO] = { id: ANGELO, name: "Angelo Rodriguez", email: "angelo@new.test", licensedStates: ["TX"], leadTypes: [] };
+    getAdSpendSummary.mockResolvedValue({ errors: [], balanceCents: 46_593, costPerLeadCents: 3_000, spendCents: 300_000, leads: 100,
+      program: { member: false, joined: false, mustJoin: false, legacyUntil: "2026-12-01T06:00:00.000Z", noManagementFee: false, prepaidCoverLeftCents: 46_593 } });
+    // Both Enhanced Wealth and ABCA, each at that pool's own cost per lead (no 20% / 3%).
+    for (const [pool, cost] of [["ew", 3_228], ["abca", 2_045]] as const) {
+      const slots = await sharedClientSlots("TX", pool);
+      expect(slots.map((x) => [x.userId, x.cplCents, !!x.program])).toEqual([[ANGELO, cost, false]]);
+    }
+  });
+});
