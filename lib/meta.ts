@@ -174,8 +174,14 @@ export const MAPPABLE_DB_FIELDS = [
 
 // Heuristic auto-suggest: match a question's key/label to a DB field.
 export function suggestField(key: string, label: string): string | null {
-  const t = `${key} ${label}`.toLowerCase();
-  if (/\b(income|salary|earn|household)\b/.test(t)) return "income";
+  // Question keys join their words with underscores, which \b reads as letters.
+  const t = `${key} ${label}`.toLowerCase().replace(/_/g, " ");
+  // A question about someone else is never the lead's own detail: "What is your
+  // beneficiary's name?" was suggested as the lead's name (Dec 3 2026).
+  if (/\b(beneficiary|beneficiaries|spouse|partner)\b/.test(t)) return null;
+  // "household" alone is not income ("does anyone else in your household help
+  // with the bills?"); "household income" still matches on "income".
+  if (/\b(income|salary|earn|earned|earnings)\b/.test(t)) return "income";
   if (/\b(state|province)\b/.test(t)) return "state";
   if (/\b(age)\b/.test(t)) return "age";
   if (/\b(trade|occupation|job|work|profession|career)\b/.test(t)) return "occupation";
@@ -235,6 +241,17 @@ export function flattenMetaFields(
 }
 
 /**
+ * Income from a form answer: the first number in it, so a range like
+ * "$3,000 - $5,000" is its lower bound (3000), the same as leads that arrive
+ * through the connector (lib/inboundLead.ts). Stripping every non-digit turned
+ * that answer into 30005000. Null when the answer has no number ("Yes").
+ */
+export function incomeFromAnswer(answer: string): number | null {
+  const m = answer.replace(/,/g, "").match(/\d+/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+/**
  * Apply a stored fieldMapping (Meta question key → our column name) to a
  * flattened lead. Returns standardized fields plus the raw blob.
  */
@@ -275,8 +292,10 @@ export function mapLeadFields(
     const v = flat[metaKey.toLowerCase().trim()];
     if (!v) continue;
     if (ourField === "age") { const a = ageFromAnswer(v); if (a != null) standardized.age = a; }
-    else if (ourField === "income")
-      standardized.income = parseInt(v.replace(/[^0-9]/g, ""), 10) || undefined!;
+    else if (ourField === "income") { const inc = incomeFromAnswer(v); if (inc != null) standardized.income = inc; }
+    // The lead's own name and email, from Meta's built-in questions, win. A custom
+    // question mapped to one only fills it when Meta sent none.
+    else if ((ourField === "name" || ourField === "email") && standardized[ourField]) continue;
     // Many IUL forms ask state as a custom question — normalize it too.
     else if (ourField === "state") standardized.state = normalizeState(v).code;
     else if (ourField === "zip") { const z = normalizeZip(v); if (z) standardized.zip = z; }

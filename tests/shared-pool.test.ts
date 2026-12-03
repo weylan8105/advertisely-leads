@@ -38,6 +38,9 @@ describe("shared lead pool", () => {
     expect(sharedPoolOf({ source: "facebook", rawFormData: { contact: ghlContact }, packageId: "blue-collar-iul" })).toBe("abca");
     const ewContact = JSON.stringify({ lastAttributionSource: { formId: "1176358311622999", campaignId: "120251958292870396" } });
     expect(sharedPoolOf({ source: "facebook", rawFormData: { contact: ewContact }, packageId: "blue-collar-iul" })).not.toBe("abca");
+    // A new house ABCA form that linked itself, before its id is listed.
+    expect(sharedPoolOf({ source: "Meta - ABCA - Instant Form 12/10 v2", rawFormData: { form_id: "999999999999", campaignId: "1" }, packageId: "blue-collar-iul" })).toBe("abca");
+    expect(sharedPoolOf({ source: "Meta - EW - Blue Collar Lead Form 12/03", rawFormData: { form_id: "5225627467663585" }, packageId: "blue-collar-iul" })).toBe("ew");
     expect(sharedPoolOf({ source: "facebook", rawFormData: {}, campaignName: "Blue Collar ER - Updated Messaging OTP", packageId: "blue-collar-iul" })).toBe("ew");
     // A client's own campaign leads stay out.
     expect(sharedPoolOf({ source: "facebook", rawFormData: { advertiser_name: "Jace Jensen" }, campaignName: "Advertisely Advertiser - Jace Jensen", packageId: "blue-collar-iul" })).toBeNull();

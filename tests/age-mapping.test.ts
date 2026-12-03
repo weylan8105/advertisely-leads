@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ageFromAnswer, mapCsvToLeads } from "@/lib/leadImport";
-import { mapLeadFields } from "@/lib/meta";
+import { mapLeadFields, suggestField } from "@/lib/meta";
 
 // Pure unit tests — no DB, no network. Cover the age-range → age mapping that
 // was leaving Meta/CSV leads with a null age.
@@ -59,5 +59,44 @@ describe("mapCsvToLeads age handling", () => {
     const { leads } = mapCsvToLeads(rows);
     expect(leads[0].age).toBe(40);
     expect((leads[0].rawFormData as any).ageRange).toBe("40–49"); // range still preserved
+  });
+});
+
+describe("form answers that used to be stored wrong (Dec 3 2026)", () => {
+  const flat = {
+    full_name: "Pat Lead",
+    email: "pat@example.com",
+    phone_number: "+15550001111",
+    state: "TX",
+    "what_is_your_beneficiary's_name?": "Sam Other",
+    "what_is_your_gross_monthly_income?": "$3,000 - $5,000",
+    "does_anyone_else_in_your_household_help_with_the_bills?": "Yes",
+  };
+
+  it("never suggests a beneficiary's name as the lead's name", () => {
+    expect(suggestField("what_is_your_beneficiary's_name?", "What is your beneficiary's name?")).toBeNull();
+    expect(suggestField("does_anyone_else_in_your_household_help_with_the_bills?", "Does anyone else in your household help with the bills?")).toBeNull();
+    expect(suggestField("household_income", "What's your current household income?")).toBe("income");
+    expect(suggestField("_what's_your_age_range?", "")).toBe("age");
+    expect(suggestField("what_is_your_gross_monthly_income?", "")).toBe("income");
+  });
+
+  it("keeps the lead's own name even when a question is mapped to name", () => {
+    const { standardized } = mapLeadFields(flat, { "what_is_your_beneficiary's_name?": "name" });
+    expect(standardized.name).toBe("Pat Lead");
+  });
+
+  it("uses a mapped name when Meta sent none", () => {
+    const { full_name: _drop, ...noName } = flat;
+    const { standardized } = mapLeadFields({ ...noName, "your_name?": "Pat Typed" }, { "your_name?": "name" });
+    expect(standardized.name).toBe("Pat Typed");
+  });
+
+  it("reads an income range as its lower bound and ignores answers with no number", () => {
+    const { standardized } = mapLeadFields(flat, {
+      "what_is_your_gross_monthly_income?": "income",
+      "does_anyone_else_in_your_household_help_with_the_bills?": "income",
+    });
+    expect(standardized.income).toBe(3000);
   });
 });

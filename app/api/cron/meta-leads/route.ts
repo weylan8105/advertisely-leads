@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/prisma";
-import { findUnlinkedForms, pollMetaLeads } from "@/lib/metaLeadPoll";
+import { findUnlinkedForms, pollMetaLeads, remindWaitingLeads } from "@/lib/metaLeadPoll";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,5 +36,7 @@ export async function GET(req: NextRequest) {
   const dryRun = req.nextUrl.searchParams.get("dryRun") === "1";
   const forms = await pollMetaLeads({ dryRun });
   const unlinkedForms = dryRun ? [] : await findUnlinkedForms();
-  return NextResponse.json({ ok: true, dryRun, forms, unlinkedForms, ranAt: new Date().toISOString() });
+  // Forms still switched off while Meta holds leads we don't have: remind the admins.
+  const waitingForms = dryRun ? [] : await remindWaitingLeads();
+  return NextResponse.json({ ok: true, dryRun, forms, unlinkedForms, waitingForms, ranAt: new Date().toISOString() });
 }

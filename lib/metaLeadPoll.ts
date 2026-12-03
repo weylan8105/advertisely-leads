@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { fetchMetaFormQuestions, flattenMetaFields, suggestFieldMapping, type MetaLeadDetail } from "./meta";
-import { ingestLeadFromFields, type IngestResult } from "./leadIngest";
+import { findFormLeadCopy, ingestLeadFromFields, type IngestResult } from "./leadIngest";
+import { resolveHealthcarePackage } from "./leadPackageClassify";
 import { listLeadForms, systemUserPageToken } from "./metaAds";
 import { listFormLeads } from "./metaLeadId";
 import { isEmailConfigured, sendUnlinkedFormsEmail } from "./email";
@@ -11,6 +12,26 @@ import { isEmailConfigured, sendUnlinkedFormsEmail } from "./email";
 export const POLL_LOOKBACK_HOURS = 48;
 // Placeholder until an admin links the form and picks its real package.
 const DEFAULT_PACKAGE_ID = "blue-collar-iul";
+
+// ─── House forms link themselves (owner, Dec 3 2026) ─────────────────────────
+// Every new form used to wait, switched off, until an admin linked it by hand.
+// Twice that left real leads sitting at Meta: the ABCA 11/29 forms (7 leads) and
+// the Enhanced Wealth 12/03 form (3 leads), and on Dec 2 the connector that
+// forwards Facebook leads stopped for the night while the forms it covers were
+// still switched off here. Our own forms are named "EW - …", "EWWS - …" or
+// "ABCA - …"; a client's form carries the client's name ("Jace Jensen - …"). So a
+// form with a house name is linked as soon as it gets a lead, with no owner (the
+// normal rotation), and its leads are pulled at once. Anything else still waits
+// for a person: only a person can say which client a form belongs to.
+const HOUSE_FORM_NAME = /^\s*(EW|EWWS|ABCA)\s+-\s/i;
+export const isHouseForm = (formName: string) => HOUSE_FORM_NAME.test(formName);
+
+// A switched-off form whose leads still aren't here gets a reminder, not just
+// the one email when it was first seen.
+export const WAITING_REMINDER_HOURS = 12;
+// Give the connector time to forward a lead before calling it missing.
+const WAITING_GRACE_MS = 60 * 60_000;
+const WAITING_CURSOR_PREFIX = "alert:meta-waiting:";
 
 type MappingWithPage = {
   formId: string;
@@ -31,7 +52,11 @@ export function ingestMetaLead(mapping: MappingWithPage, detail: MetaLeadDetail)
     externalId: detail.id,
     flat: flattenMetaFields(detail.field_data ?? []),
     fieldMapping: (mapping.fieldMapping as Record<string, string>) ?? {},
-    packageId: mapping.packageId,
+    // Same nurse backstop as leads that arrive through the connector.
+    packageId: resolveHealthcarePackage(mapping.packageId, {
+      campaign: detail.campaign_name,
+      formName: mapping.formName,
+    }),
     ownerUserId: mapping.ownerUserId,
     source: `Meta - ${mapping.formName}`,
     meta: {
@@ -125,41 +150,61 @@ export interface UnlinkedForm {
   formName: string;
   pageName: string;
   leads: number;
+  /** A house form: linked on the spot and its leads pulled. */
+  autoLinked: boolean;
 }
 
 type ConnectedPage = { id: string; pageId: string; pageName: string };
 
 /**
- * Save a form that's getting leads, switched off, with its fields suggested.
+ * Save a form that's getting leads, with its fields suggested. A house form is
+ * linked and its leads pulled; any other is saved switched off for an admin.
  * Null when it's already saved, so two leads at once can't alert twice.
  */
 async function saveUnlinkedForm(page: ConnectedPage, formId: string, token: string): Promise<UnlinkedForm | null> {
   const { name, questions } = await fetchMetaFormQuestions(formId, token);
   const formName = name ?? formId;
+  const autoLinked = isHouseForm(formName);
   const { count } = await prisma!.metaFormMapping.createMany({
     data: [
       {
         formId,
         formName,
-        packageId: DEFAULT_PACKAGE_ID,
+        packageId: resolveHealthcarePackage(DEFAULT_PACKAGE_ID, { formName }),
         pageConnectionId: page.id,
-        enabled: false,
+        enabled: autoLinked,
         fieldMapping: suggestFieldMapping(questions),
       },
     ],
     skipDuplicates: true,
   });
   if (count === 0) return null;
+  if (autoLinked) {
+    const [pulled] = await pollMetaLeads({ formId });
+    return { formId, formName, pageName: page.pageName, leads: pulled?.found ?? 0, autoLinked };
+  }
   const leads = await listFormLeads(formId, token, lookbackStart());
-  return { formId, formName, pageName: page.pageName, leads: leads.length };
+  return { formId, formName, pageName: page.pageName, leads: leads.length, autoLinked };
 }
 
-async function alertAdmins(forms: UnlinkedForm[]) {
+type AlertKind = "needs-link" | "linked" | "still-waiting";
+
+async function alertAdmins(forms: UnlinkedForm[], kind?: AlertKind) {
   if (forms.length === 0 || !isEmailConfigured) return;
-  for (const toEmail of await adminEmails()) {
-    await sendUnlinkedFormsEmail({ toEmail, forms }).catch((err) =>
-      console.error(`Meta: unlinked form email failed: ${(err as Error).message}`),
-    );
+  const groups: [AlertKind, UnlinkedForm[]][] = kind
+    ? [[kind, forms]]
+    : [
+        ["needs-link", forms.filter((f) => !f.autoLinked)],
+        ["linked", forms.filter((f) => f.autoLinked)],
+      ];
+  const emails = await adminEmails();
+  for (const [k, group] of groups) {
+    if (group.length === 0) continue;
+    for (const toEmail of emails) {
+      await sendUnlinkedFormsEmail({ toEmail, forms: group, kind: k }).catch((err) =>
+        console.error(`Meta: unlinked form email failed: ${(err as Error).message}`),
+      );
+    }
   }
 }
 
@@ -212,4 +257,76 @@ export async function findUnlinkedForms(): Promise<UnlinkedForm[]> {
 
   await alertAdmins(found);
   return found;
+}
+
+/** Is this Meta lead already stored, whichever path brought it in? */
+async function isStored(formId: string, lead: MetaLeadDetail): Promise<boolean> {
+  if (await prisma!.lead.findUnique({ where: { externalId: lead.id }, select: { id: true } })) return true;
+  const flat = flattenMetaFields(lead.field_data ?? []);
+  const at = new Date(lead.created_time);
+  for (const phone of [flat.user_provided_phone_number, flat.phone_number]) {
+    if (phone && (await findFormLeadCopy(formId, phone, at))) return true;
+  }
+  return false;
+}
+
+/**
+ * Remind the admins about forms that are still switched off while Meta holds
+ * leads Advertisely doesn't have. The first email goes out when a form is first
+ * seen; before this, nothing followed it, so a form nobody linked could hold
+ * leads for days (and when the connector dropped one, nothing noticed). At most
+ * one reminder per form every WAITING_REMINDER_HOURS, kept in DistributionCursor.
+ */
+export async function remindWaitingLeads(): Promise<UnlinkedForm[]> {
+  if (!prisma) return [];
+  const reminderGap = new Date(Date.now() - WAITING_REMINDER_HOURS * 3600_000);
+  const mappings = await prisma.metaFormMapping.findMany({
+    // A form saved in the last few hours has just had its first email.
+    where: { enabled: false, createdAt: { lt: reminderGap }, pageConnection: { enabled: true } },
+    include: { pageConnection: true },
+  });
+  if (mappings.length === 0) return [];
+  const reminded = new Set(
+    (
+      await prisma.distributionCursor.findMany({
+        where: { id: { in: mappings.map((m) => WAITING_CURSOR_PREFIX + m.formId) }, updatedAt: { gte: reminderGap } },
+        select: { id: true },
+      })
+    ).map((c) => c.id),
+  );
+
+  const waiting: UnlinkedForm[] = [];
+  for (const mapping of mappings) {
+    if (reminded.has(WAITING_CURSOR_PREFIX + mapping.formId)) continue;
+    try {
+      const pageId = mapping.pageConnection.pageId;
+      const token = (await systemUserPageToken(pageId)) ?? mapping.pageConnection.pageAccessToken;
+      const settled = (await listFormLeads(mapping.formId, token, lookbackStart())).filter(
+        (l) => Date.now() - new Date(l.created_time).getTime() > WAITING_GRACE_MS,
+      );
+      let missing = 0;
+      for (const lead of settled) if (!(await isStored(mapping.formId, lead))) missing++;
+      if (missing === 0) continue;
+      waiting.push({
+        formId: mapping.formId,
+        formName: mapping.formName,
+        pageName: mapping.pageConnection.pageName,
+        leads: missing,
+        autoLinked: false,
+      });
+    } catch (err) {
+      console.error(`Meta poll: waiting check on form ${mapping.formId} failed: ${(err as Error).message.slice(0, 300)}`);
+    }
+  }
+
+  await alertAdmins(waiting, "still-waiting");
+  for (const f of waiting) {
+    const id = WAITING_CURSOR_PREFIX + f.formId;
+    await prisma.distributionCursor.upsert({
+      where: { id },
+      update: { lastRecipientId: String(f.leads) },
+      create: { id, lastRecipientId: String(f.leads) },
+    });
+  }
+  return waiting;
 }

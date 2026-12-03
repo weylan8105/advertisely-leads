@@ -588,12 +588,32 @@ ${tableHtml}
 export async function sendUnlinkedFormsEmail({
   toEmail,
   forms,
+  kind = "needs-link",
 }: {
   toEmail: string;
   forms: { formName: string; pageName: string; leads: number }[];
+  /**
+   * needs-link: a new form nobody is assigned to. linked: a new house form that
+   * was linked by itself. still-waiting: a reminder that a form is still
+   * switched off while Meta holds leads Advertisely doesn't have.
+   */
+  kind?: "needs-link" | "linked" | "still-waiting";
 }) {
   const url = "https://advertisely.io/admin";
-  const subject = `⚠️ ${forms.length} Meta form${forms.length === 1 ? "" : "s"} getting leads with nobody assigned`;
+  const n = `${forms.length} Meta form${forms.length === 1 ? "" : "s"}`;
+  const subject =
+    kind === "linked"
+      ? `✅ ${n} linked automatically`
+      : kind === "still-waiting"
+        ? `⚠️ Reminder: ${n} still holding leads at Meta`
+        : `⚠️ ${n} getting leads with nobody assigned`;
+  const intro =
+    kind === "linked"
+      ? "These new forms carry one of our own names (EW, EWWS or ABCA), so Advertisely linked them and brought their leads in through the normal rotation. Nothing to do. If one belongs to a client, set its owner under Meta ingestion in the Admin Console."
+      : kind === "still-waiting"
+        ? "These forms are still switched off, and Meta is holding leads from them that Advertisely doesn't have. Open Meta ingestion in the Admin Console and link each form to bring them in."
+        : "These forms are getting leads, but Advertisely doesn't know who they belong to. They wait safely at Meta. Open Meta ingestion in the Admin Console and link each form to bring them in.";
+  const countHeading = kind === "still-waiting" ? "Leads not in Advertisely" : "Leads, last 48h";
   const rows = forms
     .map(
       (f) => `<tr style="border-bottom:1px solid #eef2f7;">
@@ -608,9 +628,9 @@ export async function sendUnlinkedFormsEmail({
 <table width="640" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
 <tr><td style="background:#dc2626;padding:24px 32px;"><div style="color:#fff;font-size:20px;font-weight:700;">Advertisely</div><div style="color:#fca5a5;font-size:13px;margin-top:2px;">Meta lead forms</div></td></tr>
 <tr><td style="padding:28px 32px;">
-<p style="margin:0 0 18px;font-size:14px;color:#475569;line-height:1.6;">These forms are getting leads, but Advertisely doesn't know who they belong to. They wait safely at Meta. Open Meta ingestion in the Admin Console and link each form to bring them in.</p>
+<p style="margin:0 0 18px;font-size:14px;color:#475569;line-height:1.6;">${intro}</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;overflow:hidden;margin:8px 0 20px;">
-<thead><tr style="background:#0f172a;text-align:left;"><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;">Form</th><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;text-align:center;">Leads, last 48h</th></tr></thead>
+<thead><tr style="background:#0f172a;text-align:left;"><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;">Form</th><th style="padding:10px;font-size:11px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;text-align:center;">${countHeading}</th></tr></thead>
 <tbody>${rows}</tbody></table>
 <div style="text-align:center;margin:4px 0 8px;"><a href="${url}" style="display:inline-block;background:#dc2626;color:#fff;font-size:14px;font-weight:600;padding:12px 28px;border-radius:8px;text-decoration:none;">Open Admin Console →</a></div>
 </td></tr></table></td></tr></table></body></html>`;

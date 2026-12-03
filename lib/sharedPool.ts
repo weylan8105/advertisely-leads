@@ -155,6 +155,9 @@ export function sharedPoolOf(lead: PoolLead): SharedPool | null {
   const raw = (lead.rawFormData && typeof lead.rawFormData === "object" ? lead.rawFormData : {}) as Record<string, unknown>;
   if (String(raw[ADVERTISER_NAME_KEY] ?? "").trim()) return null; // a client's own campaign lead
   if (rawFormIds(lead.rawFormData).some((id) => ABCA_INSTANT_FORM_IDS.has(id))) return "abca";
+  // A new house ABCA form links itself (lib/metaLeadPoll.ts) before anyone can add
+  // its id above; its leads arrive as "Meta - ABCA - <form>".
+  if (/^meta - abca\s+-\s/.test(src)) return "abca";
   if (/^\s*advertisely advertiser/i.test(lead.campaignName ?? "")) return null; // a client's campaign
   // Essential Workers ad account: by campaign id (some leads keep only that) or "EWWS - …" name.
   const campaignId = rawCampaignId(lead.rawFormData);
