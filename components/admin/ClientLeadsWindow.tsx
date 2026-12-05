@@ -110,6 +110,9 @@ export function ClientLeadsWindow({ req, onClose }: { req: DrillRequest; onClose
       : null;
 
   return (
+    <>
+    {/* The lead card is a sibling, not a child: clicks inside it (its X, its backdrop)
+        must not bubble to this backdrop and close the list too. */}
     <div className="fixed inset-0 z-40 flex items-stretch justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6" onClick={onClose}>
       <div
         role="dialog"
@@ -198,7 +201,8 @@ export function ClientLeadsWindow({ req, onClose }: { req: DrillRequest; onClose
           </div>
         </div>
       </div>
-      {open && <LeadDetailModal lead={open} context="admin" onClose={() => setOpen(null)} />}
     </div>
+    {open && <LeadDetailModal lead={open} context="admin" onClose={() => setOpen(null)} />}
+    </>
   );
 }
