@@ -40,18 +40,12 @@ export const LEAD_SUBSCRIPTIONS_PUBLIC = false;
 export const HOLDBACK_TAGS_TO_HOUSE = ["american income advantage"];
 
 /**
- * Advertisely Bucks Marketing Campaign — LIVE since Oct 22, 2026.
+ * Advertisely Bucks (referral rewards) — RETIRED Dec 7, 2026 (owner): it makes
+ * no sense now that clients only fund ad spend.
  *
- * When true:
- *  - Fresh leads list at $67. Entering anyone's referral code at checkout
- *    takes exactly 10% off fresh leads — $60.30.
- *  - The code's owner earns $12 in Advertisely Bucks per fresh lead bought with
- *    it (no cap). Bucks pay for future lead orders, no cap either.
- *  - Platform ADMINs neither earn nor spend Bucks.
- *  - The Bucks balance shows in the top bar; /rewards manages the code.
- *
- * Schema (prisma/sql/referral_program.sql) and code backfill
- * (scripts/backfill-referral-codes.mjs) were applied at launch. Setting this
- * back to false hides the program and restores the $60 list price.
+ * While false: no Bucks balance, /rewards page, announcement, referral discount
+ * or Bucks payment at checkout. Balances and history stay in the database.
+ * User.referralCode is NOT part of this switch: it's also the upline code people
+ * join a team with. The fresh-lead list price isn't either (data/packages.ts).
  */
-export const REFERRAL_PROGRAM_ENABLED = true;
+export const REFERRAL_PROGRAM_ENABLED: boolean = false;
