@@ -17,6 +17,8 @@ interface AdminOrder {
   bucksAppliedCents: number;
   status: "PENDING" | "PROCESSING" | "DELIVERING" | "DELIVERED" | "REFUNDED";
   open: boolean;
+  // Set when the order was moved to ad spend: its budget and what's used (null = not known).
+  adSpend?: { budgetCents: number; spentCents: number | null } | null;
   filterStates: string[];
   createdAt: string;
   boughtBy: string | null;
@@ -117,7 +119,9 @@ export function ClientOrdersModal({
             <div className="text-sm text-muted-foreground py-10 text-center">No lead orders for this account.</div>
           ) : (
             orders.map((o) => {
-              const pct = o.quantity ? Math.round((o.delivered / o.quantity) * 100) : 0;
+              const pct = o.adSpend
+                ? o.adSpend.budgetCents > 0 ? Math.min(100, Math.round(((o.adSpend.spentCents ?? 0) / o.adSpend.budgetCents) * 100)) : 0
+                : o.quantity ? Math.round((o.delivered / o.quantity) * 100) : 0;
               const st = STATUS_LABEL[o.status];
               const editing = editStates?.id === o.id;
               const isBusy = (a: string) => busy === `${o.id}-${a}`;
@@ -136,13 +140,27 @@ export function ClientOrdersModal({
                         <span className="font-mono"> · #{o.id.slice(-6)}</span>
                       </div>
                     </div>
-                    <Badge variant={st.variant as any}>{st.text}</Badge>
+                    {o.adSpend ? <Badge variant="info">Moved to ad spend</Badge> : <Badge variant={st.variant as any}>{st.text}</Badge>}
                   </div>
 
                   <div className="mt-3 flex items-center gap-3">
                     <Progress value={pct} className="h-2 flex-1" />
-                    <span className="text-xs tabular-nums text-muted-foreground w-24 text-right">{o.delivered} / {o.quantity} delivered</span>
+                    {o.adSpend ? (
+                      <span className="text-xs tabular-nums text-muted-foreground text-right">
+                        {o.adSpend.spentCents === null
+                          ? `${formatCurrency(o.adSpend.budgetCents / 100)} ad spend`
+                          : `${formatCurrency(o.adSpend.spentCents / 100)} of ${formatCurrency(o.adSpend.budgetCents / 100)} ad spend used`}
+                      </span>
+                    ) : (
+                      <span className="text-xs tabular-nums text-muted-foreground w-24 text-right">{o.delivered} / {o.quantity} delivered</span>
+                    )}
                   </div>
+                  {o.adSpend && (
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      This order was closed with no leads delivered and its payment became ad spend. The client gets leads from that
+                      ad spend like any advertiser, so the order can&apos;t be reopened or filled.
+                    </p>
+                  )}
 
                   {/* States */}
                   <div className="mt-3">
@@ -198,7 +216,7 @@ export function ClientOrdersModal({
                   </div>
 
                   {/* Actions */}
-                  {o.status !== "REFUNDED" && (
+                  {o.status !== "REFUNDED" && !o.adSpend && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
                       <label className="text-[11px] text-muted-foreground">Quantity</label>
                       <input

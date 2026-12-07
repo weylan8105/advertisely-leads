@@ -5,6 +5,8 @@ import { prisma, isDatabaseConfigured } from "@/lib/prisma";
 import { deliveredCounts } from "@/lib/orderProgress";
 import { fulfillOrder } from "@/lib/fulfillment";
 import { findPackage } from "@/data/packages";
+import { movedOrderAdSpend, movedToAdSpend } from "@/lib/advertiserProgram";
+import { getAdSpendSummary } from "@/lib/adSpend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +47,10 @@ export async function GET(req: NextRequest) {
   const others = otherIds.length
     ? await prisma!.user.findMany({ where: { id: { in: otherIds } }, select: { id: true, name: true, email: true } })
     : [];
+  // An order that became ad spend shows that budget instead of a lead count.
+  const spendOrders = orders.some((o) => o.userId === userId && movedToAdSpend(o.id))
+    ? (await getAdSpendSummary(userId).catch(() => null))?.orders ?? null
+    : null;
   const nameOf = (id: string | null) => {
     if (!id) return null;
     const u = others.find((x) => x.id === id);
@@ -57,6 +63,7 @@ export async function GET(req: NextRequest) {
       packageName: findPackage(o.packageId)?.name ?? o.packageId,
       delivered: Math.min(live[o.id] ?? 0, o.quantity),
       open: (OPEN as readonly string[]).includes(o.status),
+      adSpend: movedOrderAdSpend(o.id, spendOrders),
       boughtBy: o.userId !== userId ? nameOf(o.userId) : null,
       routedTo: o.deliverToUserId && o.deliverToUserId !== userId ? nameOf(o.deliverToUserId) : null,
     })),
@@ -86,6 +93,10 @@ export async function PATCH(req: NextRequest) {
   });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
   if (order.status === "REFUNDED") return NextResponse.json({ error: "This order was refunded and can't be changed." }, { status: 409 });
+  // Its money is ad spend now: sending leads on the order too would deliver it twice.
+  if (movedToAdSpend(order.id)) {
+    return NextResponse.json({ error: "This order was moved to ad spend, so it can't deliver leads. The client's leads come from their ad spend." }, { status: 409 });
+  }
   const delivered = (await deliveredCounts([order.id]))[order.id] ?? 0;
   const openStatus = delivered > 0 ? "DELIVERING" : "PROCESSING";
 

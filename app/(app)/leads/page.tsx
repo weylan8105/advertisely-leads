@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Lead } from "@/types";
 import { useLiveLeads } from "@/lib/useLiveLeads";
+import { formatCurrency } from "@/lib/utils";
 
 interface TeamMember { userId: string; name: string | null; email: string; isSelf?: boolean }
 
@@ -56,7 +57,11 @@ function LeadsPageInner() {
   }, []);
   // Each order that delivers to me (my own + any routed to me), shown separately.
   const [myOrders, setMyOrders] = useState<
-    { id: string; quantity: number; fulfilledCount: number; routedToMe?: boolean; fromName?: string | null }[]
+    {
+      id: string; quantity: number; fulfilledCount: number; routedToMe?: boolean; fromName?: string | null;
+      // Set when the order was moved to ad spend: it shows that budget, not a lead count.
+      adSpend?: { budgetCents: number; spentCents: number | null } | null;
+    }[]
   >([]);
 
   useEffect(() => {
@@ -162,6 +167,38 @@ function LeadsPageInner() {
             {myOrders.map((o) => {
               const pct = o.quantity > 0 ? Math.min(100, Math.round((o.fulfilledCount / o.quantity) * 100)) : 0;
               const remaining = Math.max(0, o.quantity - o.fulfilledCount);
+              // Moved to ad spend: leads come from that budget, so show it like an advertiser's.
+              if (o.adSpend) {
+                const { budgetCents, spentCents } = o.adSpend;
+                const used = spentCents ?? 0;
+                const spendPct = budgetCents > 0 ? Math.min(100, Math.round((used / budgetCents) * 100)) : 0;
+                return (
+                  <div key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <div className="w-40 shrink-0 text-sm font-medium">Your ad spend</div>
+                    <div className="tabular-nums text-sm font-semibold shrink-0">
+                      {spentCents === null ? (
+                        formatCurrency(budgetCents / 100)
+                      ) : (
+                        <>
+                          {formatCurrency(used / 100)}
+                          <span className="text-muted-foreground font-normal"> / {formatCurrency(budgetCents / 100)}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-[140px]">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-sky-500 to-sky-600 transition-all"
+                          style={{ width: `${spendPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted-foreground w-24 shrink-0 text-right">
+                      {spentCents === null ? "buys your leads" : `${formatCurrency(Math.max(0, budgetCents - used) / 100)} left`}
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <div key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <div className="w-40 shrink-0 text-sm font-medium">

@@ -15,6 +15,8 @@ import {
   appendRows,
 } from "@/lib/sheets";
 import { EXPORT_HEADERS } from "@/lib/leadExport";
+import { movedOrderAdSpend, movedToAdSpend } from "@/lib/advertiserProgram";
+import { getAdSpendSummary } from "@/lib/adSpend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -185,17 +187,25 @@ export async function GET(req: NextRequest) {
     g.items.push({ leadName: r.lead.name, stage, reason: r.reason, adminNote: r.adminNote, at: r.createdAt.toISOString() });
   }
 
+  // An order that became ad spend (lib/advertiserProgram.ts) shows that budget
+  // instead of a lead count: nothing is owed on it as leads.
+  const spendOrders = orders.some((o) => o.userId === myId && movedToAdSpend(o.id))
+    ? (await getAdSpendSummary(myId).catch(() => null))?.orders ?? null
+    : null;
+
   const withLive = orders.map((o) => ({
     ...o,
     fulfilledCount: Math.min(live[o.id] ?? 0, o.quantity),
     routedToMe: o.userId !== myId && o.deliverToUserId === myId,
     fromName: o.userId !== myId ? buyerName[o.userId] ?? null : null,
     replacements: repByOrder[o.id] ?? null,
+    adSpend: movedOrderAdSpend(o.id, spendOrders),
   }));
   // Summary across every order that delivers to me (my own + routed to me), so
   // an agent can see "X of <total> delivered, Y remaining" at a glance.
-  const ordered = withLive.reduce((s, o) => s + o.quantity, 0);
-  const delivered = withLive.reduce((s, o) => s + o.fulfilledCount, 0);
+  const leadOrders = withLive.filter((o) => !o.adSpend);
+  const ordered = leadOrders.reduce((s, o) => s + o.quantity, 0);
+  const delivered = leadOrders.reduce((s, o) => s + o.fulfilledCount, 0);
   return NextResponse.json({
     orders: withLive,
     summary: { ordered, delivered, remaining: Math.max(0, ordered - delivered) },

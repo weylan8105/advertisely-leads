@@ -139,6 +139,41 @@ export const PREPAID_PROGRAM_COVER: Record<
 
 export const prepaidProgramCover = (userId: string) => PREPAID_PROGRAM_COVER[userId] ?? null;
 
+// Lead orders that were closed without delivering and turned into ad spend
+// (order id → the client and the ad-spend deposit that replaced it). The order
+// stays as the record of what was paid, but it is no longer a lead order:
+// nothing is owed on it, so it must never read as "0 of 50" anywhere (the
+// client's pages show the ad spend instead, admins see the advertiser's ad
+// spend bar), and it can't be reopened: that would deliver the same money twice.
+export const ORDERS_MOVED_TO_AD_SPEND: Record<string, { userId: string; paymentId: string; cents: number }> = {
+  // Luke Scheffers' 11/23 week (owner, Dec 1 2026; PREPAID_PROGRAM_COVER above).
+  cmwste5mw000eij075sb2xrks: { userId: "cmu1muk4m0000jp043c27hqht", paymentId: "cmx55i6zj00019krbdkkq3ivx", cents: 275_500 },
+};
+
+export const movedToAdSpend = (orderId: string | null | undefined) => (orderId ? ORDERS_MOVED_TO_AD_SPEND[orderId] ?? null : null);
+
+/** What a moved order shows instead of leads: its ad-spend budget and how much of it is used (null = not known). */
+export interface MovedOrderAdSpend {
+  budgetCents: number;
+  spentCents: number | null;
+}
+
+/**
+ * The ad-spend figures for a moved order, from the client's ad-spend orders
+ * (lib/adSpendOrders.ts: each deposit is one). Falls back to the amount moved
+ * when the deposit can't be read, so the order never reads as leads.
+ */
+export function movedOrderAdSpend(
+  orderId: string,
+  spendOrders: { paymentId: string; budgetCents: number; spentCents: number }[] | null | undefined,
+): MovedOrderAdSpend | null {
+  const moved = movedToAdSpend(orderId);
+  if (!moved) return null;
+  const deposit = (spendOrders ?? []).find((o) => o.paymentId === moved.paymentId);
+  if (!deposit) return { budgetCents: moved.cents, spentCents: null };
+  return { budgetCents: deposit.budgetCents, spentCents: Math.max(0, Math.min(deposit.spentCents, deposit.budgetCents)) };
+}
+
 /** Prepaid cover left (cents): cap minus shared-lead charges since it started. */
 export const prepaidCoverLeftCents = (capCents: number, chargedSinceCents: number) => Math.max(0, capCents - chargedSinceCents);
 

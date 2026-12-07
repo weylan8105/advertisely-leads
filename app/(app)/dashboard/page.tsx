@@ -444,14 +444,15 @@ export default function DashboardPage() {
                 {recentOrders.map((o: any) => (
                   <tr key={o.id} className="border-b border-slate-50 last:border-0">
                     <td className="px-4 py-2 font-mono text-xs">{o.id.slice(0, 12)}...</td>
-                    <td className="px-4 py-2 hidden md:table-cell">{o.packageId}</td>
+                    <td className="px-4 py-2 hidden md:table-cell">{o.adSpend ? "Ad spend" : o.packageId}</td>
                     <td className="px-4 py-2 hidden md:table-cell">${(o.totalCents / 100).toFixed(2)}</td>
                     <td className="px-4 py-2">
                       <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                        o.adSpend ? 'bg-sky-100 text-sky-700' :
                         o.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-700' :
                         o.status === 'DELIVERING' ? 'bg-sky-100 text-sky-700' :
                         'bg-amber-100 text-amber-700'
-                      }`}>{o.status}</span>
+                      }`}>{o.adSpend ? 'AD SPEND' : o.status}</span>
                     </td>
                     <td className="px-4 py-2 text-xs text-muted-foreground hidden md:table-cell">{new Date(o.createdAt).toLocaleDateString()}</td>
                   </tr>

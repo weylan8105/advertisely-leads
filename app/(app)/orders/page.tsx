@@ -53,6 +53,8 @@ interface DbOrder {
   deliverToUserId?: string | null;
   createdAt: string;
   replacements?: RepSummary | null;
+  // Set when the order was moved to ad spend: it shows that budget, not a lead count.
+  adSpend?: { budgetCents: number; spentCents: number | null } | null;
 }
 
 interface TeamMember { userId: string; name: string | null; email: string; isSelf?: boolean }
@@ -261,9 +263,11 @@ export default function OrdersPage() {
   }, []);
 
   const totalSpent = orders.reduce((s, o) => s + o.totalCents, 0) / 100;
-  const totalLeads = orders.reduce((s, o) => s + o.quantity, 0);
-  const delivering = orders.filter((o) => o.status === "DELIVERING").length;
-  const delivered = orders.filter((o) => o.status === "DELIVERED").length;
+  // An order moved to ad spend isn't a lead order any more: it bought ad spend.
+  const leadOrders = orders.filter((o) => !o.adSpend);
+  const totalLeads = leadOrders.reduce((s, o) => s + o.quantity, 0);
+  const delivering = leadOrders.filter((o) => o.status === "DELIVERING").length;
+  const delivered = leadOrders.filter((o) => o.status === "DELIVERED").length;
 
   return (
     <div>
@@ -351,15 +355,18 @@ export default function OrdersPage() {
               </TableHeader>
               <TableBody>
                 {orders.map((order) => {
-                  const pct = order.quantity > 0
-                    ? Math.round((order.fulfilledCount / order.quantity) * 100)
-                    : 0;
+                  const spend = order.adSpend ?? null;
+                  const pct = spend
+                    ? spend.budgetCents > 0 ? Math.min(100, Math.round(((spend.spentCents ?? 0) / spend.budgetCents) * 100)) : 0
+                    : order.quantity > 0
+                      ? Math.round((order.fulfilledCount / order.quantity) * 100)
+                      : 0;
                   return (
                     <Fragment key={order.id}>
                     <TableRow>
                       <TableCell className="font-mono text-xs">{order.id.slice(0, 12)}...</TableCell>
-                      <TableCell className="text-sm">{packageLabel(order.packageId)}</TableCell>
-                      <TableCell className="hidden md:table-cell">{order.quantity}</TableCell>
+                      <TableCell className="text-sm">{spend ? "Ad spend" : packageLabel(order.packageId)}</TableCell>
+                      <TableCell className="hidden md:table-cell">{spend ? "—" : order.quantity}</TableCell>
                       <TableCell className="hidden md:table-cell">
                         {formatCurrency(order.totalCents / 100)}
                       </TableCell>
@@ -367,10 +374,19 @@ export default function OrdersPage() {
                         <div className="flex items-center gap-2">
                           <Progress value={pct} className="h-1.5 max-w-[100px]" />
                           <span className="text-xs text-muted-foreground">
-                            {order.fulfilledCount}/{order.quantity}
+                            {spend
+                              ? spend.spentCents === null
+                                ? "ad spend"
+                                : `${formatCurrency(spend.spentCents / 100)} of ${formatCurrency(spend.budgetCents / 100)} used`
+                              : `${order.fulfilledCount}/${order.quantity}`}
                           </span>
                         </div>
-                        {canManage && downline.length > 0 && (
+                        {spend && (
+                          <div className="mt-1.5 text-[11px] text-muted-foreground">
+                            This payment is your ad spend. It buys your leads as they come in.
+                          </div>
+                        )}
+                        {!spend && canManage && downline.length > 0 && (
                           <div className="mt-1.5 flex items-center gap-1">
                             <Users className="h-3 w-3 text-muted-foreground shrink-0" />
                             <Select
@@ -427,9 +443,13 @@ export default function OrdersPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={statusVariant(order.status) as any}>
-                          {statusLabel(order.status)}
-                        </Badge>
+                        {spend ? (
+                          <Badge variant="info">Ad spend</Badge>
+                        ) : (
+                          <Badge variant={statusVariant(order.status) as any}>
+                            {statusLabel(order.status)}
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         <button

@@ -430,3 +430,35 @@ describe("November cover extended until the balance is spent (Angelo, Dec 1 2026
     }
   });
 });
+
+describe("a lead order moved to ad spend (Luke's 11/23 week)", () => {
+  const ORDER = "cmwste5mw000eij075sb2xrks";
+  const LUKE_ID = "cmu1muk4m0000jp043c27hqht";
+
+  it("is Luke's, for the same $2,755 as his prepaid cover", () => {
+    const moved = program.movedToAdSpend(ORDER)!;
+    expect(moved.userId).toBe(LUKE_ID);
+    expect(moved.cents).toBe(program.prepaidProgramCover(LUKE_ID)!.capCents);
+    expect(program.movedToAdSpend("some-other-order")).toBeNull();
+    expect(program.movedToAdSpend(null)).toBeNull();
+  });
+
+  it("shows the ad spend used on its deposit instead of a lead count", () => {
+    const moved = program.movedToAdSpend(ORDER)!;
+    const deposits = [
+      { paymentId: "another-deposit", budgetCents: 50_000, spentCents: 50_000 },
+      { paymentId: moved.paymentId, budgetCents: 275_500, spentCents: 78_425 },
+    ];
+    expect(program.movedOrderAdSpend(ORDER, deposits)).toEqual({ budgetCents: 275_500, spentCents: 78_425 });
+    // The last deposit takes any overdraw; the order never reads as more than its budget.
+    expect(program.movedOrderAdSpend(ORDER, [{ paymentId: moved.paymentId, budgetCents: 275_500, spentCents: 280_000 }])).toEqual({
+      budgetCents: 275_500,
+      spentCents: 275_500,
+    });
+  });
+
+  it("still reads as ad spend when the deposit can't be read", () => {
+    expect(program.movedOrderAdSpend(ORDER, null)).toEqual({ budgetCents: 275_500, spentCents: null });
+    expect(program.movedOrderAdSpend("some-other-order", [])).toBeNull();
+  });
+});

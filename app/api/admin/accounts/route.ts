@@ -7,6 +7,7 @@ import { weeklyLeadAllotment, endDueSubscriptions } from "@/lib/leadSubscription
 import { PIPELINE_STAGES } from "@/data/pipeline";
 import { compareAccounts } from "@/lib/adminAccountSort";
 import { enabledLeadTypes } from "@/lib/leadTypes";
+import { ORDERS_MOVED_TO_AD_SPEND, movedToAdSpend } from "@/lib/advertiserProgram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,8 +37,10 @@ export async function GET() {
       select: { assignedUserId: true, soldPremiumCents: true },
     }),
     // Total spend + most-recent order date (aggregated across all their orders).
+    // An order moved to ad spend is counted there, not as lead spend too.
     prisma.order.groupBy({
       by: ["userId"],
+      where: { id: { notIn: Object.keys(ORDERS_MOVED_TO_AD_SPEND) } },
       _sum: { totalCents: true, bucksAppliedCents: true },
       _max: { createdAt: true },
     }),
@@ -81,6 +84,9 @@ export async function GET() {
   for (const o of latestOrders) {
     // A refunded order is closed, however many leads it delivered.
     if (o.status === "REFUNDED") continue;
+    // An order moved to ad spend owes no leads: without this it reads as an
+    // open "0/50" and hides the advertiser's ad spend bar.
+    if (movedToAdSpend(o.id)) continue;
     (ordersByUser[o.userId] ??= []).push({ id: o.id, quantity: o.quantity });
   }
   // LIVE delivered count per order (non-trashed leads) so the bar reflects
