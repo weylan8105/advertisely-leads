@@ -115,14 +115,18 @@ export const PREPAID_PROGRAM_COVER: Record<
   // paid 11/23 week ($2,755 billed; the order, closed undelivered, said $2,750) becomes ad spend in the program.
   // "He already paid his $1,000" (LUKE1000), so no joining and no $500 every 2
   // weeks; once the $2,755 is spent he's charged and treated like a regular client.
+  // Owner, Dec 7 2026: "Add Luke's Advertisely Bucks to his amount of ad spend."
+  // Bucks were retired that day; his $300 balance became a $300 ad-spend
+  // deposit, so the cover is $2,755 + $300 = $3,055 and the extra buys leads on
+  // the same terms instead of waiting behind a membership.
   cmu1muk4m0000jp043c27hqht: {
     name: "Luke Scheffers",
-    capCents: 275_500,
+    capCents: 305_500,
     since: "2026-12-01T00:00:00.000Z",
     afterOrderId: "cmwitauu80003jt08vvo9tj53",
     // Owner, Dec 1 2026: "Waive the 20% fee" — cost per lead + 3% card fee only.
     noManagementFee: true,
-    why: "11/23 week ($2,755) moved to program ad spend; $1,000 paid directly",
+    why: "11/23 week ($2,755) moved to program ad spend, plus $300 of Advertisely Bucks; $1,000 paid directly",
   },
   // Owner, Dec 1 2026: Angelo's November cover (LEGACY_RETAINER_UNTIL) ended
   // Dec 1 with $465.93 of ad budget left. "Extend until $465 spent": he keeps

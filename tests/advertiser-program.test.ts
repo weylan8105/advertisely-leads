@@ -378,9 +378,9 @@ describe("prepaid program cover (Luke, Dec 1 2026)", () => {
   const covered = { errors: [], balanceCents: 275_500, costPerLeadCents: null, spendCents: 0, leads: 0,
     program: { member: true, joined: false, mustJoin: false, legacyUntil: null, noManagementFee: true, prepaidCoverLeftCents: 275_500 } };
 
-  it("is $2,755 of shared-lead charges, after his 11/16 order", () => {
+  it("is $3,055 of shared-lead charges ($2,755 week + $300 of Bucks), after his 11/16 order", () => {
     const c = program.prepaidProgramCover(LUKE)!;
-    expect(c.capCents).toBe(275_500);
+    expect(c.capCents).toBe(305_500);
     expect(c.afterOrderId).toBe(ORDER);
     expect(program.prepaidProgramCover("someone-else")).toBeNull();
     expect(program.prepaidCoverLeftCents(275_500, 100_000)).toBe(175_500);
@@ -435,10 +435,11 @@ describe("a lead order moved to ad spend (Luke's 11/23 week)", () => {
   const ORDER = "cmwste5mw000eij075sb2xrks";
   const LUKE_ID = "cmu1muk4m0000jp043c27hqht";
 
-  it("is Luke's, for the same $2,755 as his prepaid cover", () => {
+  it("is Luke's $2,755 week; his prepaid cover is that plus his $300 of Bucks", () => {
     const moved = program.movedToAdSpend(ORDER)!;
     expect(moved.userId).toBe(LUKE_ID);
-    expect(moved.cents).toBe(program.prepaidProgramCover(LUKE_ID)!.capCents);
+    expect(moved.cents).toBe(275_500);
+    expect(program.prepaidProgramCover(LUKE_ID)!.capCents).toBe(moved.cents + 30_000);
     expect(program.movedToAdSpend("some-other-order")).toBeNull();
     expect(program.movedToAdSpend(null)).toBeNull();
   });
