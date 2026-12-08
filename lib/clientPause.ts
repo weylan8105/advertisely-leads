@@ -15,6 +15,9 @@
 //
 // TO END A PAUSE EARLY, OR ADD ONE: edit the list below and deploy. A window
 // that has passed does nothing and can be deleted.
+/** `until` for a pause with no end date: it holds until someone edits the entry. */
+export const OPEN_ENDED = "2099-01-01T00:00:00.000Z";
+
 export const CLIENT_PAUSES: { userId: string; name: string; from: string; until: string; why: string }[] = [
   {
     // Owner, Nov 17 2026: "pause luke sheffers leads from the 20th to the 27th".
@@ -54,6 +57,19 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     from: "2026-11-30T00:00:00.000Z",
     until: "2026-12-01T23:20:00.000Z",
     why: "owner request: pause Angelo's ad spend",
+  },
+  {
+    // Owner, Dec 8 2026: "Turn off lukes spend". Same as the Angelo hold above:
+    // Luke has no Meta campaign of his own, so his spend is the shared-pool
+    // leads charged to his ad budget. With this he takes no shared-pool turns
+    // and gets no new charges; his balance ($2,218.56 at the time) just waits.
+    // OPEN-ENDED: lift by setting `until` to the resume time and deploying,
+    // only when the owner says so.
+    userId: "cmu1muk4m0000jp043c27hqht",
+    name: "Luke Scheffers",
+    from: "2026-12-08T17:00:00.000Z",
+    until: OPEN_ENDED,
+    why: "owner request: turn off Luke's ad spend",
   },
 ];
 

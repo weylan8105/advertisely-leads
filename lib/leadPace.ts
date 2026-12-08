@@ -18,7 +18,7 @@ import { prisma } from "./prisma";
 import { ACTIVITY_TZ } from "./activityStats";
 import { addDays, dayStart, ymdInTz } from "./adPerformance";
 import { getAdSpendSummary } from "./adSpend";
-import { CLIENT_PAUSES } from "./clientPause";
+import { CLIENT_PAUSES, OPEN_ENDED } from "./clientPause";
 import { HOUSE_EMAIL } from "./housePause";
 import { BLUE_COLLAR_LEAD_TYPE, NURSE_LEAD_TYPE, leadTypeOn } from "./leadTypes";
 import { getMetaPerformance } from "./metaInsights";
@@ -124,7 +124,8 @@ export async function getLeadPace(): Promise<LeadPaceResult> {
   const displayName = (u: { name: string | null; email: string | null }) => u.name?.trim() || (u.email ?? "").split("@")[0] || "Unnamed";
   const pauseOf = (userId: string) =>
     CLIENT_PAUSES.find((p) => p.userId === userId && now >= new Date(p.from) && now < new Date(p.until));
-  const pausedNote = (until: string) => `Paused through ${shortDay(new Date(new Date(until).getTime() - 1).toISOString())}`;
+  const pausedNote = (until: string) =>
+    until === OPEN_ENDED ? "Paused until turned back on" : `Paused through ${shortDay(new Date(new Date(until).getTime() - 1).toISOString())}`;
 
   const summaries = await Promise.all(
     advertisers.map((a) => (isHouse(a) ? Promise.resolve(null) : getAdSpendSummary(a.id).catch(() => null))),
