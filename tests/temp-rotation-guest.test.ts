@@ -13,6 +13,7 @@ const ghl = (formId: string) => ({ lastAttributionSource: { formId } });
 describe("temporary guest rotation (Kyle)", () => {
   it("only the Enhanced Wealth OTP form counts as a text-verified EW lead", () => {
     expect(isEwTextVerifiedLead({ rawFormData: ghl("1491493996376938") })).toBe(true);
+    expect(isEwTextVerifiedLead({ rawFormData: ghl("5225627467663585") })).toBe(true);
     // EWWS text-verified forms stay with the house.
     expect(isEwTextVerifiedLead({ rawFormData: ghl("1453178320339815") })).toBe(false);
     expect(isEwTextVerifiedLead({ rawFormData: ghl("1405276628037816") })).toBe(false);
