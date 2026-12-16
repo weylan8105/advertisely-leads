@@ -65,6 +65,16 @@ const ADMIN_ROUTED = [
   "Moved from the bank to the admin's team Goldmine%",
 ];
 
+// House fallback (owner, Dec 14 2026): a shared-pool lead nobody in the rotation
+// can take falls back to the house (lib/fulfillment.ts routePageLeadToHouse).
+// That is still an admin taking a lead the pool paid for, so it is billed at
+// cost like any other admin lead. Before this, it was free: once the house
+// passed its weekly target (those free leads counted toward it), nearly every
+// Enhanced Wealth lead fell back to it unbilled (Dec 10–14: ~80 leads). Only the
+// shared pools are billed this way; nurse / EWWS page leads stay owner-only.
+const HOUSE_FALLBACK = ["Routed to house CRM — Enhanced Wealth / Essential Workers page lead%"];
+const HOUSE_FALLBACK_BILLED_POOLS = new Set<SharedPool>(["ew", "abca"]);
+
 export interface LeadCostPayment {
   id: string;
   amountCents: number;
@@ -332,19 +342,28 @@ export async function buildLeadCostLedger(now = new Date(), opts: { fresh?: bool
   const house = await getHouseAccount();
   if (!house) return null;
 
-  // Leads routed to an admin, first routing only.
-  const routed = await prisma.$queryRaw<
-    { leadId: string; at: Date; source: string | null; rawFormData: unknown; campaignName: string | null; packageId: string | null }[]
+  // Leads routed to an admin (or fallen back to the house), first routing only.
+  const routedRows = await prisma.$queryRaw<
+    { leadId: string; at: Date; body: string; source: string | null; rawFormData: unknown; campaignName: string | null; packageId: string | null }[]
   >`
-    SELECT f."leadId", f.at, l.source, l."rawFormData", l."campaignName", l."packageId"
+    SELECT f."leadId", f.at, f.body, l.source, l."rawFormData", l."campaignName", l."packageId"
     FROM (
-      SELECT DISTINCT ON (a."leadId") a."leadId", a."createdAt" AS at
+      SELECT DISTINCT ON (a."leadId") a."leadId", a."createdAt" AS at, a.body
       FROM "LeadActivity" a
-      WHERE a.type = 'LEAD_ASSIGNED' AND a."createdAt" >= ${BALANCE_START} AND a.body LIKE ANY(${ADMIN_ROUTED})
+      WHERE a.type = 'LEAD_ASSIGNED' AND a."createdAt" >= ${BALANCE_START}
+        AND (a.body LIKE ANY(${ADMIN_ROUTED}) OR a.body LIKE ANY(${HOUSE_FALLBACK}))
       ORDER BY a."leadId", a."createdAt" ASC
     ) f
     JOIN "Lead" l ON l.id = f."leadId"
     WHERE l."trashedAt" IS NULL`;
+  const isHouseFallback = (body: string) => body.startsWith(HOUSE_FALLBACK[0].slice(0, -1));
+  const routed = routedRows.filter(
+    (r) =>
+      !isHouseFallback(r.body) ||
+      HOUSE_FALLBACK_BILLED_POOLS.has(
+        sharedPoolOf({ ...r, rawFormData: withoutClientStamp(r.rawFormData) }) as SharedPool,
+      ),
+  );
 
   const firstDay = routed.reduce((min, r) => {
     const d = ymdChicago(r.at);
