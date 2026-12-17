@@ -55,11 +55,12 @@ describe("Luke Scheffers: held from Nov 30, lifted Dec 1 to finish his order", (
     expect(isClientPaused(LUKE, at("2026-12-07T18:00:00Z"))).toBe(false);
   });
 
-  it("has his ad spend turned off from Dec 8 with no end date", () => {
+  it("has his ad spend off from Dec 8, back on from Dec 16 (evening, Central)", () => {
     expect(isClientPaused(LUKE, at("2026-12-08T16:59:59Z"))).toBe(false);
     expect(isClientPaused(LUKE, at("2026-12-08T17:00:00Z"))).toBe(true);
-    expect(isClientPaused(LUKE, at("2026-12-25T18:00:00Z"))).toBe(true);
-    expect(isClientPaused(LUKE, at("2027-06-01T18:00:00Z"))).toBe(true);
+    expect(isClientPaused(LUKE, at("2026-12-16T18:00:00Z"))).toBe(true);
+    expect(isClientPaused(LUKE, at("2026-12-17T02:01:00Z"))).toBe(false);
+    expect(isClientPaused(LUKE, at("2027-06-01T18:00:00Z"))).toBe(false);
   });
 
   it("holds nobody else", () => {
