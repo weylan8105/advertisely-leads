@@ -65,10 +65,12 @@ export const CLIENT_PAUSES: { userId: string; name: string; from: string; until:
     // and gets no new charges; his balance ($2,218.56 at the time) just waits.
     // OPEN-ENDED: lift by setting `until` to the resume time and deploying,
     // only when the owner says so.
+    // LIFTED Dec 16 2026 (owner: "Luke wants his spend unpaused"), after 30 leads
+    // were moved to him from Ryan's New Leads at $54 each ($1,620).
     userId: "cmu1muk4m0000jp043c27hqht",
     name: "Luke Scheffers",
     from: "2026-12-08T17:00:00.000Z",
-    until: OPEN_ENDED,
+    until: "2026-12-17T02:01:00.000Z",
     why: "owner request: turn off Luke's ad spend",
   },
 ];
