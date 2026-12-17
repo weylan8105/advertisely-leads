@@ -9,8 +9,15 @@
 // Runs daily from the cron, and also (throttled) whenever a team member loads
 // their pipeline or the Goldmine, so leads move as soon as they age out rather
 // than waiting for the nightly run.
+//
+// A team is skipped while its owner works in a DIFFERENT team (e.g. an agent who
+// joined an upline's team still owns the personal team made at signup). Their
+// Goldmine tab shows the team they work in, so leads moved into their own team's
+// Goldmine would vanish from every screen they have. That happened on Dec 1 2026,
+// the first night the cron ever ran: 29 leads of two such agents were hidden.
 
 import { prisma } from "./prisma";
+import { getOrgContext } from "./org";
 import { INTAKE_STAGE_ID, GOLDMINE_ELIGIBLE_STAGE_IDS } from "@/data/pipeline";
 
 /** Default days-until-Goldmine when a team hasn't set its own value. */
@@ -62,6 +69,9 @@ export async function sweepGoldmineForOrg(organizationId: string | null | undefi
 
 async function sweepOrg(org: SweepOrg, now: Date): Promise<number> {
   if (!prisma) return 0;
+  // Only when this is the team the owner actually works in (see the note above).
+  const active = await getOrgContext(org.ownerId);
+  if (active && active.organizationId !== org.id) return 0;
   const days = org.goldmineAfterDays ?? GOLDMINE_DEFAULT_DAYS;
   const cutoff = new Date(now.getTime() - days * DAY_MS);
 
